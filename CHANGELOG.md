@@ -40,6 +40,8 @@ the CRD, the chart templates or the operator's behaviour.
   vulnerability) with a justification: `chrono` is reached only through the
   `kube/cel` dev-dependency used by the CEL rule tests, never in the operator
   binary. See [Security](docs/security.md).
+- `kube` is updated to 5.2, which fixes RUSTSEC-2026-0600 in kube-client's
+  `openssl-tls` connector (not used by the operator, which uses rustls).
 
 ## 0.2.0 - 2026-11-15
 

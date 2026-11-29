@@ -144,8 +144,8 @@ format are frozen for this version, so upgrades never rotate your credentials.
 Breaking changes before `v1beta1` are possible but are always called out in the
 [changelog](CHANGELOG.md). Releases are cosign-signed and carry an SBOM
 (software bill of materials). Every release is promoted from a release
-candidate that passed a test on a real cluster (0.2.0:
-[report](docs/releases/0.2.0-home-lab-test.md)). Supported Kubernetes: 1.34
+candidate that passed a test on a real cluster (0.2.1:
+[report](docs/releases/0.2.1-home-lab-test.md)). Supported Kubernetes: 1.34
 and newer.
 
 The project was renamed from SecretSpec Operator in 0.2.0, a breaking change;

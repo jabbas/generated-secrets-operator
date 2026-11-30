@@ -168,7 +168,7 @@ as sensitive. A Secret *without* the labels is never adopted.
 
 ## Dependency advisories: the ignores
 
-`cargo audit` and `cargo deny` run in CI. Three advisories are deliberately
+`cargo audit` and `cargo deny` run in CI. Four advisories are deliberately
 ignored. The first is `RUSTSEC-2023-0071`, a timing side channel in RSA
 private-key *operations* (the "Marvin attack") for which the `rsa` crate has no
 patched release. The
@@ -208,6 +208,23 @@ repository can drop it short of dropping the CEL tests: the `cel` feature of
 `chrono` as well. The ignore is removed when
 `kube-cel` (or `cel`) drops `chrono`; it is tracked in
 [#48](https://github.com/jabbas/generated-secrets-operator/issues/48).
+
+A fourth advisory is ignored because the vulnerable code is not compiled in:
+`RUSTSEC-2026-0620`, an arithmetic bug in the AVX-512 (IFMA) backend of
+`curve25519-dalek` that can make scalar multiplication on an attacker-chosen
+point return a wrong result (x86_64 only; the `serial`, `fiat` and AVX2
+backends are not affected). Only `curve25519-dalek` 5.1.0 or later is patched.
+The operator has 4.1.3 through `ssh-key 0.6` → `ed25519-dalek 2.2`, which
+requires `curve25519-dalek ^4`, and uses it to **generate** SSH ed25519 key pairs
+(the default algorithm). In 4.1.3 the AVX-512 backend exists only under
+`cfg(nightly)`, which the crate's `build.rs` sets only when `rustc` reports the
+nightly channel. The operator is built with stable Rust and with no `RUSTFLAGS`,
+target feature or backend `--cfg`, so the `x86_64-unknown-linux-musl` binary uses
+the AVX2 backend and the `aarch64-unknown-linux-musl` binary the serial backend;
+the affected code is not in any released binary. The ignore is removed when a
+stable `ssh-key` 0.7 (with `ed25519-dalek` 3 and `curve25519-dalek` 5) ships; it
+is tracked in
+[#64](https://github.com/jabbas/generated-secrets-operator/issues/64).
 
 ## Release signing and SBOM
 

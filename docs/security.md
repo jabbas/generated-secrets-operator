@@ -219,12 +219,14 @@ requires `curve25519-dalek ^4`, and uses it to **generate** SSH ed25519 key pair
 (the default algorithm). In 4.1.3 the AVX-512 backend exists only under
 `cfg(nightly)`, which the crate's `build.rs` sets only when `rustc` reports the
 nightly channel. The operator is built with stable Rust and with no `RUSTFLAGS`,
-target feature or backend `--cfg`, so the `x86_64-unknown-linux-musl` binary uses
-the AVX2 backend and the `aarch64-unknown-linux-musl` binary the serial backend;
-the affected code is not in any released binary. The ignore is removed when a
-stable `ssh-key` 0.7 (with `ed25519-dalek` 3 and `curve25519-dalek` 5) ships; it
-is tracked in
-[#64](https://github.com/jabbas/generated-secrets-operator/issues/64).
+`--cfg` or target-feature/target-cpu setting that selects a `curve25519-dalek`
+backend (the CI action `setup-rust-toolchain` only adds `-D warnings`), so the
+`x86_64-unknown-linux-musl` binary uses the AVX2 backend and the
+`aarch64-unknown-linux-musl` binary the serial backend; the affected code is not
+in any released binary. The ignore is removed once `Cargo.lock` resolves
+`curve25519-dalek` 5.1.0 or later (for example through a stable `ssh-key` 0.7
+with `ed25519-dalek` 3), which `cargo tree -i curve25519-dalek` shows; it is
+tracked in [#64](https://github.com/jabbas/generated-secrets-operator/issues/64).
 
 ## Release signing and SBOM
 

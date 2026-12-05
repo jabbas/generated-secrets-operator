@@ -4,6 +4,18 @@ All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until the API leaves
 `v1alpha1`, a breaking change is always listed under its release.
 
+## Unreleased
+
+### Security
+
+- **RUSTSEC-2026-0620 ignored with a justification:** `cargo deny` and
+  `cargo audit` ignore the AVX-512 backend bug in `curve25519-dalek` 4.1.3 (only
+  5.1.0 or later is patched; `ed25519-dalek` 2 requires 4.x). The affected backend
+  is compiled only on nightly Rust, release builds use stable Rust, and the
+  operator only generates ed25519 keys from a fixed base point. See
+  [Security](docs/security.md) and
+  [#64](https://github.com/jabbas/generated-secrets-operator/issues/64).
+
 ## 0.2.1 - Unreleased
 
 A maintenance release: dependency and tooling updates, no change to the API,

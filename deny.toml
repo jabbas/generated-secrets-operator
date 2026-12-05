@@ -36,6 +36,24 @@ ignore = [
     # drops chrono; tracked in
     # https://github.com/jabbas/generated-secrets-operator/issues/48.
     { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained (informational, no vulnerability); only a dev-dependency via kube (feature cel) -> kube-core -> kube-cel -> cel for the CEL rule tests, not in the operator binary; kube-cel depends on chrono directly and on cel with default features, so nothing here can drop it; revisit when kube-cel or cel drops chrono, see issue 48" },
+    # Scalar multiplication arithmetic bug in the AVX-512 (IFMA) backend of
+    # `curve25519-dalek`, x86_64 only; the serial, fiat and AVX2 backends are
+    # not affected. Only >= 5.1.0 is patched; no 4.x release is. We have 4.1.3
+    # through ssh-key 0.6 -> ed25519-dalek 2.2 (requires `curve25519-dalek ^4`),
+    # used to GENERATE SSH ed25519 key pairs (the default algorithm). In 4.1.3
+    # the AVX-512 backend exists only under `cfg(nightly)`, which build.rs sets
+    # only when rustc reports the nightly channel. The project builds with
+    # stable Rust (rust-toolchain.toml) and sets no RUSTFLAGS, `--cfg` or
+    # target-feature/target-cpu setting that selects a curve25519-dalek backend
+    # (CI's setup-rust-toolchain only adds `-D warnings`), so for
+    # x86_64-unknown-linux-musl the crate is compiled with
+    # `curve25519_dalek_backend="simd"` (AVX2) and for aarch64-unknown-linux-musl
+    # with "serial"; the vulnerable code is not in our binaries. Remove this
+    # ignore once Cargo.lock resolves curve25519-dalek >= 5.1.0 (for example
+    # through a stable ssh-key 0.7 / ed25519-dalek 3), checked with
+    # `cargo tree -i curve25519-dalek`; tracked in
+    # https://github.com/jabbas/generated-secrets-operator/issues/64.
+    { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend bug in curve25519-dalek 4.1.3 (only >= 5.1.0 is patched) via ssh-key 0.6 -> ed25519-dalek 2.2 for SSH ed25519 key generation; the AVX-512 backend is nightly-only (cfg(nightly)) and we build on stable with no setting that selects a backend, so x86_64 uses the AVX2 simd backend and aarch64 the serial one; remove once Cargo.lock resolves curve25519-dalek >= 5.1.0, see issue 64" },
 ]
 
 [licenses]

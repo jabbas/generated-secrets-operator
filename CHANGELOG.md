@@ -16,7 +16,7 @@ All notable changes are documented here. The format follows
   [Security](docs/security.md) and
   [#64](https://github.com/jabbas/generated-secrets-operator/issues/64).
 
-## 0.2.1 - Unreleased
+## 0.2.1 - 2026-11-29
 
 A maintenance release: dependency and tooling updates, no change to the API,
 the CRD, the chart templates or the operator's behaviour.

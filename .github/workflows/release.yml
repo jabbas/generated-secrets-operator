@@ -153,9 +153,9 @@ jobs:
       # ci.yml. CI may have run days before the tag, so the advisories are
       # checked again; licenses, bans and sources cannot change without a
       # commit and were checked by CI.
-      - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
-          tool: cargo-deny@0.20.2,cargo-audit@0.23.0
+          tool: cargo-deny@0.22.0,cargo-audit@0.23.0
       - run: cargo deny check advisories
       - run: cargo audit
       # Fail-closed: the tagged commit must have a successful ci.yml run from
@@ -198,7 +198,7 @@ jobs:
           cache: false # nothing restored may end up in a signed artifact
           target: ${{ matrix.target }}
       # Same toolchain as docs/development.md ("Building the image").
-      - uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           # cargo-auditable embeds the dependency list in the binary, so the
           # SBOM and the vulnerability scan see the crates. The image is
@@ -325,8 +325,8 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           cache-binary: false # no cache is saved under a tag ref
-          # BuildKit v0.35.0, pinned by index digest.
-          driver-opts: image=moby/buildkit@sha256:aa632b921ef07411d2cb77292cd34213d4f7b384001d6fceef1e1f25bf9752bb
+          # BuildKit v0.35.1, pinned by index digest.
+          driver-opts: image=moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io

@@ -23,9 +23,10 @@ the Secrets they live in.
   restart, upgrade, cache loss, leader change or re-apply of an identical
   manifest. A golden test pins the fingerprint format.
 - **The operator being talked into touching a Secret it did not create.** It
-  writes only Secrets that carry its `managed-by` and `owner-name` labels (or that
-  do not exist). Any other Secret with the target name yields a `Conflict` and is
-  left alone, never adopted.
+  writes only Secrets that carry its `app.kubernetes.io/managed-by` and
+  `generatedsecrets.jabbas.eu/owner-name` labels (or that do not exist). Any
+  other Secret with the target name yields a `Conflict` and is left alone, never
+  adopted.
 - **Privilege escalation through the `GeneratedSecret` API.** Anyone who may create
   `GeneratedSecret`s can make the operator create Secrets in that namespace, so
   `secret.type` is limited to `Opaque`, `kubernetes.io/basic-auth`,
@@ -148,13 +149,14 @@ The only place a value is written is the Secret itself.
 
 When a `GeneratedSecret` is created and a Secret with its name already exists,
 the operator **adopts** it only if the Secret carries the operator's labels
-(`app.kubernetes.io/managed-by: generated-secrets-operator` and an `owner-name`
-equal to the `GeneratedSecret`'s name) and has no live controller owner. It then
-keeps every value whose stored fingerprint matches, regenerates the rest, sets
-the owner reference according to `deletionPolicy`, records the new `owner-uid`
-and emits an `Adopted` Event. This is how a `Retain`ed credential survives an
-uninstall and a reinstall. A Secret that is still owned by a *deleted* `GeneratedSecret` is not
-adopted until garbage collection has removed that owner
+(`app.kubernetes.io/managed-by: generated-secrets-operator` and a
+`generatedsecrets.jabbas.eu/owner-name` equal to the `GeneratedSecret`'s name)
+and has no live controller owner. It then keeps every value whose stored
+fingerprint matches, regenerates the rest, sets the owner reference according to
+`deletionPolicy`, records the new `generatedsecrets.jabbas.eu/owner-uid` and
+emits an `Adopted` Event. This is how a `Retain`ed credential survives an
+uninstall and a reinstall. A Secret that is still owned by a *deleted*
+`GeneratedSecret` is not adopted until garbage collection has removed that owner
 (`WaitingForGarbageCollection`).
 
 Adoption is decided by labels. Anyone who can create Secrets in a namespace could
@@ -166,7 +168,7 @@ as sensitive. A Secret *without* the labels is never adopted.
 
 ## Dependency advisories: the ignores
 
-`cargo audit` and `cargo deny` run in CI. Two advisories are deliberately
+`cargo audit` and `cargo deny` run in CI. Four advisories are deliberately
 ignored. The first is `RUSTSEC-2023-0071`, a timing side channel in RSA
 private-key *operations* (the "Marvin attack") for which the `rsa` crate has no
 patched release. The
@@ -190,6 +192,41 @@ while the key is generated. No fixed 0.5.x release exists; the fix is in
 `crypto-bigint` 0.7.6 or later, and the ignore is revisited when a stable
 `ssh-key` 0.7 ships. If you generate ECDSA keys and consider such an observer
 part of your threat model, use ed25519 (the default) instead.
+
+A third advisory is ignored for a different reason: `RUSTSEC-2026-0543` says
+that `chrono` is **unmaintained** (all versions are affected, there is no patched
+release, and its maintainer recommends `jiff`). It is informational; no
+vulnerability is reported. The operator has `chrono` only as a **dev-dependency**:
+the `cel` feature of `kube`, enabled for `generated-secrets-api`, pulls
+`kube-core` → `kube-cel` → `cel` → `chrono` (`kube-cel` also depends on `chrono`
+directly), and the tests use it to evaluate the CRD's CEL rules client-side. The
+operator binary does not contain it (its normal and build dependency graph has no
+`kube-cel`), so nothing running in your cluster is affected. Nothing in this
+repository can drop it short of dropping the CEL tests: the `cel` feature of
+`kube-core` enables the `validation` feature of `kube-cel`, which brings in
+`chrono`, and `kube-cel` takes `cel` with its default features, which include
+`chrono` as well. The ignore is removed when
+`kube-cel` (or `cel`) drops `chrono`; it is tracked in
+[#48](https://github.com/jabbas/generated-secrets-operator/issues/48).
+
+A fourth advisory is ignored because the vulnerable code is not compiled in:
+`RUSTSEC-2026-0620`, an arithmetic bug in the AVX-512 (IFMA) backend of
+`curve25519-dalek` that can make scalar multiplication on an attacker-chosen
+point return a wrong result (x86_64 only; the `serial`, `fiat` and AVX2
+backends are not affected). Only `curve25519-dalek` 5.1.0 or later is patched.
+The operator has 4.1.3 through `ssh-key 0.6` → `ed25519-dalek 2.2`, which
+requires `curve25519-dalek ^4`, and uses it to **generate** SSH ed25519 key pairs
+(the default algorithm). In 4.1.3 the AVX-512 backend exists only under
+`cfg(nightly)`, which the crate's `build.rs` sets only when `rustc` reports the
+nightly channel. The operator is built with stable Rust and with no `RUSTFLAGS`,
+`--cfg` or target-feature/target-cpu setting that selects a `curve25519-dalek`
+backend (the CI action `setup-rust-toolchain` only adds `-D warnings`), so the
+`x86_64-unknown-linux-musl` binary uses the AVX2 backend and the
+`aarch64-unknown-linux-musl` binary the serial backend; the affected code is not
+in any released binary. The ignore is removed once `Cargo.lock` resolves
+`curve25519-dalek` 5.1.0 or later (for example through a stable `ssh-key` 0.7
+with `ed25519-dalek` 3), which `cargo tree -i curve25519-dalek` shows; it is
+tracked in [#64](https://github.com/jabbas/generated-secrets-operator/issues/64).
 
 ## Release signing and SBOM
 
@@ -315,17 +352,17 @@ also on a release candidate (`revision` is the commit); releases up to 0.1.3
 label a candidate with its own tag.
 
 Set the variables for the release you are installing. For the current release,
-`0.2.0`:
+`0.2.1`:
 
 ```sh
-TAG=0.2.0                  # the git/image tag (plain semver)
-CHART_VERSION=0.2.0        # the chart version
+TAG=0.2.1                  # the git/image tag (plain semver)
+CHART_VERSION=0.2.1        # the chart version
 IDENTITY="https://github.com/jabbas/generated-secrets-operator/.github/workflows/release.yml@refs/tags/${TAG}"
 ISSUER="https://token.actions.githubusercontent.com"
 ```
 
 From 0.1.1 on, `<tag>` is the plain version and equals the chart version
-(`0.2.0-rc.1` for a release candidate). For the legacy `0.1.0` use
+(`0.2.1-rc.1` for a release candidate). For the legacy `0.1.0` use
 `TAG=v0.1.0` and `CHART_VERSION=0.1.0`.
 
 Verify the image (the tag resolves to the multi-arch index, which is signed):

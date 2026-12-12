@@ -1,0 +1,2 @@
+# Frozen SSH test fixtures: byte-exact, never converted on checkout.
+crates/generated-secrets-core/tests/fixtures/ssh/** -text

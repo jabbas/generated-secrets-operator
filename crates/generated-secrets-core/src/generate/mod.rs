@@ -3,10 +3,9 @@
 //! Credential generators.
 //!
 //! Every generator takes the random source as `rng: &mut R` with
-//! `R: CryptoRngCore`, the cryptographic RNG trait of `rand_core` 0.6 (the
-//! version the stable `ssh-key` 0.6 series is built on). No generator touches
-//! a global RNG; production code passes [`os_seeded_rng`], tests pass a
-//! seeded RNG.
+//! `R: CryptoRng`, the infallible cryptographic RNG trait of `rand_core` 0.10
+//! (the version `ssh-key` 0.7 is built on). No generator touches a global RNG;
+//! production code passes [`os_seeded_rng`], tests pass a seeded RNG.
 
 mod bytes;
 mod chars;
@@ -19,7 +18,7 @@ pub use htpasswd::{htpasswd_line, htpasswd_verifies};
 pub use ssh::{SshKeyPair, generate_ssh, private_key_matches, public_key_line};
 
 use rand_chacha::ChaCha20Rng;
-use rand_core::{OsRng, RngCore, SeedableRng};
+use rand_core::SeedableRng;
 use zeroize::Zeroizing;
 
 /// Why a value could not be generated.
@@ -61,8 +60,7 @@ pub enum GenerateError {
 /// [`GenerateError::Rng`] if the operating system cannot supply entropy.
 pub fn os_seeded_rng() -> Result<ChaCha20Rng, GenerateError> {
     let mut seed = Zeroizing::new(<ChaCha20Rng as SeedableRng>::Seed::default());
-    OsRng
-        .try_fill_bytes(&mut *seed)
-        .map_err(|_| GenerateError::Rng)?;
+    // The only fallible entropy point: the seeded RNG is infallible by type.
+    getrandom::fill(&mut *seed).map_err(|_| GenerateError::Rng)?;
     Ok(ChaCha20Rng::from_seed(*seed))
 }

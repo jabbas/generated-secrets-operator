@@ -6,6 +6,16 @@ All notable changes are documented here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- **`ssh-key` 0.7 and the matching crypto stack:** `ssh-key` 0.7.0 with
+  `rand_core` 0.10.1, `rand_chacha` 0.10.0, `getrandom` 0.4.3, `ed25519-dalek` 3.0.0,
+  `curve25519-dalek` 5.1.0, `rsa` 0.10.0, `p256`/`p384` 0.14.0, `p521` 0.14.1 and
+  `crypto-bigint` 0.7.12. Generated key formats, defaults and stored keys are
+  unchanged (verified by the golden and adversarial SSH fixtures); no stored key
+  is regenerated or rewritten on upgrade. Renovate no longer holds `rand_core` and
+  `rand_chacha`.
+
 ### Security
 
 - **`serde_json` updated to 1.0.157:** fixes RUSTSEC-2026-0649,
@@ -14,13 +24,12 @@ All notable changes are documented here. The format follows
   annotations with `serde_json`, and users with write access to Secrets can edit
   them. The yanked `serde`, `serde_core` and `serde_derive` 1.0.229 are replaced by
   1.0.230.
-- **RUSTSEC-2026-0620 ignored with a justification:** `cargo deny` and
-  `cargo audit` ignore the AVX-512 backend bug in `curve25519-dalek` 4.1.3 (only
-  5.1.0 or later is patched; `ed25519-dalek` 2 requires 4.x). The affected backend
-  is compiled only on nightly Rust, release builds use stable Rust, and the
-  operator only generates ed25519 keys from a fixed base point. See
-  [Security](docs/security.md) and
-  [#64](https://github.com/jabbas/generated-secrets-operator/issues/64).
+- **Advisory ignores removed:** the ignores for RUSTSEC-2026-0620
+  (`curve25519-dalek`, fixed in 5.1.0), RUSTSEC-2026-0387 (`crypto-bigint`, fixed
+  in 0.7.6) and RUSTSEC-2023-0071 (`rsa`) are gone from `cargo deny` and
+  `cargo audit`: the lock file now resolves versions that neither tool reports. The
+  only remaining ignore is RUSTSEC-2026-0543 (`chrono` unmaintained, dev
+  dependency only). See [Security](docs/security.md).
 
 ## 0.2.1 - 2026-11-29
 

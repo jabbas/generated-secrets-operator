@@ -37,8 +37,11 @@ the Secrets they live in.
   `GeneratedSecret`, so a spec cannot forge the markers the operator trusts.
 - **Value leaks through observability.** See
   [Value redaction](#value-redaction-guarantees).
-- **Weak randomness and bias.** Values come from the OS CSPRNG with rejection
-  sampling; the operator warns (`LowEntropy`) below 128 bits.
+- **Weak randomness and bias.** The OS entropy source (`getrandom`) seeds an
+  in-process ChaCha20 generator for each reconcile, and the seed buffer is wiped
+  after use. Generated values come from that ChaCha20 stream with rejection
+  sampling, so there is no modulo bias; the operator warns (`LowEntropy`) below
+  128 bits.
 - **Supply-chain tampering.** Signed multi-arch image and chart, an SBOM
   attestation, pinned CI actions, and `cargo-deny` / `cargo-audit` checks
   ([below](#release-signing-and-sbom)).
@@ -168,32 +171,21 @@ as sensitive. A Secret *without* the labels is never adopted.
 
 ## Dependency advisories: the ignores
 
-`cargo audit` and `cargo deny` run in CI. Four advisories are deliberately
-ignored. The first is `RUSTSEC-2023-0071`, a timing side channel in RSA
-private-key *operations* (the "Marvin attack") for which the `rsa` crate has no
-patched release. The
-operator uses RSA only to **generate** SSH keys (through the `ssh-key` crate,
-`sshKeyPair.algorithm: rsa`); it never signs, decrypts or otherwise performs a
-private-key operation with an RSA key, so the leaking operation is never
-executed. The rationale is recorded next to the ignore in `.cargo/audit.toml` and
-`deny.toml`, and is revisited when a fixed release exists.
+`cargo audit` and `cargo deny` run in CI. One advisory is deliberately ignored.
 
-A second advisory is ignored the same way: `RUSTSEC-2026-0387`, timing
-variability in `crypto-bigint` operations that are meant to be constant-time.
-The operator has `crypto-bigint 0.5.5` through `ssh-key 0.6` →
-`elliptic-curve 0.13` → `p256`/`p384`/`p521`, and uses it only to **generate**
-SSH ECDSA key pairs (`sshKeyPair.algorithm: ecdsa`); ed25519 (the default), RSA
-and bcrypt do not use it. What is exposed is the subtraction-based `ct_lt`
-range check, and the byte conversions, on the freshly sampled secret scalar
-during key generation. The operator never signs, performs ECDH or decrypts with
-such a key; besides sampling, only the public key is computed from the secret
-scalar. Exploiting this needs a co-resident microarchitectural timing observer
-while the key is generated. No fixed 0.5.x release exists; the fix is in
-`crypto-bigint` 0.7.6 or later, and the ignore is revisited when a stable
-`ssh-key` 0.7 ships. If you generate ECDSA keys and consider such an observer
-part of your threat model, use ed25519 (the default) instead.
+Earlier releases ignored three more, all caused by the crypto stack of
+`ssh-key` 0.6: `RUSTSEC-2023-0071` (RSA timing side channel, `rsa` 0.9),
+`RUSTSEC-2026-0387` (`crypto-bigint` 0.5.5) and `RUSTSEC-2026-0620`
+(`curve25519-dalek` 4.1.3, AVX-512 backend). Since the move to `ssh-key` 0.7 the
+lock file resolves `rsa` 0.10, `crypto-bigint` 0.7 and `curve25519-dalek` 5.1,
+and neither tool reports any of them, so those ignores are gone. `Cargo.lock`
+also lists crates that are never compiled (optional or weak dependencies of
+`ssh-key` 0.7, such as `ml-dsa` and `aes-gcm`); an advisory against such a crate
+is assessed like any other and, if the crate is confirmed not to be compiled
+(`cargo tree -e normal -p generated-secrets-operator -i <crate>` finds nothing),
+ignored with that justification.
 
-A third advisory is ignored for a different reason: `RUSTSEC-2026-0543` says
+The remaining ignore is `RUSTSEC-2026-0543`, which says
 that `chrono` is **unmaintained** (all versions are affected, there is no patched
 release, and its maintainer recommends `jiff`). It is informational; no
 vulnerability is reported. The operator has `chrono` only as a **dev-dependency**:
@@ -208,25 +200,6 @@ repository can drop it short of dropping the CEL tests: the `cel` feature of
 `chrono` as well. The ignore is removed when
 `kube-cel` (or `cel`) drops `chrono`; it is tracked in
 [#48](https://github.com/jabbas/generated-secrets-operator/issues/48).
-
-A fourth advisory is ignored because the vulnerable code is not compiled in:
-`RUSTSEC-2026-0620`, an arithmetic bug in the AVX-512 (IFMA) backend of
-`curve25519-dalek` that can make scalar multiplication on an attacker-chosen
-point return a wrong result (x86_64 only; the `serial`, `fiat` and AVX2
-backends are not affected). Only `curve25519-dalek` 5.1.0 or later is patched.
-The operator has 4.1.3 through `ssh-key 0.6` → `ed25519-dalek 2.2`, which
-requires `curve25519-dalek ^4`, and uses it to **generate** SSH ed25519 key pairs
-(the default algorithm). In 4.1.3 the AVX-512 backend exists only under
-`cfg(nightly)`, which the crate's `build.rs` sets only when `rustc` reports the
-nightly channel. The operator is built with stable Rust and with no `RUSTFLAGS`,
-`--cfg` or target-feature/target-cpu setting that selects a `curve25519-dalek`
-backend (the CI action `setup-rust-toolchain` only adds `-D warnings`), so the
-`x86_64-unknown-linux-musl` binary uses the AVX2 backend and the
-`aarch64-unknown-linux-musl` binary the serial backend; the affected code is not
-in any released binary. The ignore is removed once `Cargo.lock` resolves
-`curve25519-dalek` 5.1.0 or later (for example through a stable `ssh-key` 0.7
-with `ed25519-dalek` 3), which `cargo tree -i curve25519-dalek` shows; it is
-tracked in [#64](https://github.com/jabbas/generated-secrets-operator/issues/64).
 
 ## Release signing and SBOM
 

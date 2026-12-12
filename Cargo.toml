@@ -30,10 +30,12 @@ thiserror = "2"
 zeroize = "1"
 tokio = "1"
 data-encoding = "2"
-# rand_core 0.6 is the version stable `ssh-key` 0.6.x uses; generators take
-# its `CryptoRngCore`. `OsRng` (feature `getrandom`) seeds the production RNG.
-rand_core = { version = "0.6", features = ["getrandom"] }
-rand_chacha = "0.3"
+# rand_core 0.10 is the version `ssh-key` 0.7 uses; generators take its
+# `CryptoRng`. rand_core 0.10 has no OS entropy source of its own: `getrandom`
+# (fallible `fill`) seeds the production ChaCha20 RNG from `rand_chacha`.
+rand_core = "0.10"
+rand_chacha = "0.10"
+getrandom = "0.4"
 anyhow = "1"
 clap = { version = "4", features = ["derive", "env"] }
 tracing = "0.1"

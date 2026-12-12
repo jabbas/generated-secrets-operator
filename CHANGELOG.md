@@ -8,6 +8,12 @@ All notable changes are documented here. The format follows
 
 ### Security
 
+- **`serde_json` updated to 1.0.157:** fixes RUSTSEC-2026-0649,
+  RUSTSEC-2026-0650 and RUSTSEC-2026-0659. The operator parses the JSON of its own
+  `generatedsecrets.jabbas.eu/fingerprints` and `generatedsecrets.jabbas.eu/keys`
+  annotations with `serde_json`, and users with write access to Secrets can edit
+  them. The yanked `serde`, `serde_core` and `serde_derive` 1.0.229 are replaced by
+  1.0.230.
 - **RUSTSEC-2026-0620 ignored with a justification:** `cargo deny` and
   `cargo audit` ignore the AVX-512 backend bug in `curve25519-dalek` 4.1.3 (only
   5.1.0 or later is patched; `ed25519-dalek` 2 requires 4.x). The affected backend

@@ -544,6 +544,88 @@ fn ssh_golden_fixtures() {
     }
 }
 
+/// An adversarial SSH fixture and what the code accepting stored keys does
+/// with it: the supported parameter sets it matches and the expected public
+/// line for comment `fixture` (`None` when `public_key_line` returns an error).
+struct Adversarial {
+    name: &'static str,
+    private_key: &'static [u8],
+    matching: &'static [SshAlgorithmParams],
+    public_line: Option<&'static str>,
+}
+
+macro_rules! adversarial {
+    ($name:literal, accepted as $matching:expr) => {
+        Adversarial {
+            name: $name,
+            private_key: include_bytes!(concat!("fixtures/ssh/", $name)),
+            matching: $matching,
+            public_line: Some(include_str!(concat!("fixtures/ssh/", $name, ".pub"))),
+        }
+    };
+    ($name:literal, rejected) => {
+        Adversarial {
+            name: $name,
+            private_key: include_bytes!(concat!("fixtures/ssh/", $name)),
+            matching: &[],
+            public_line: None,
+        }
+    };
+}
+
+/// Pins how stored keys that are not plain `ssh-keygen` / crate output are
+/// treated today (ssh-key 0.6): odd comments, line endings, trailing data and
+/// an RSA size no supported parameter set names. The expected values are
+/// whatever the code did when the fixtures were added; they must not change
+/// (see `fixtures/ssh/README.md`).
+#[test]
+fn ssh_adversarial_fixtures() {
+    let fixtures = [
+        adversarial!("crate-ed25519-empty-comment", accepted as &[ED25519]),
+        adversarial!("openssh-ed25519-utf8-comment", accepted as &[ED25519]),
+        adversarial!("crate-ed25519-crlf", accepted as &[ED25519]),
+        adversarial!("openssh-rsa-2048-crlf", accepted as &[RSA_2048]),
+        adversarial!("crate-ed25519-no-final-newline", accepted as &[ED25519]),
+        adversarial!("crate-ed25519-trailing-data", rejected),
+        // 2047 bits is no supported parameter set; checked separately below.
+        adversarial!("openssh-rsa-2047", accepted as &[]),
+    ];
+    for fixture in &fixtures {
+        for params in ALL_SSH_PARAMS {
+            assert_eq!(
+                private_key_matches(fixture.private_key, params),
+                fixture.matching.contains(&params),
+                "{} vs {params:?}",
+                fixture.name
+            );
+        }
+        let line = public_key_line(fixture.private_key, "fixture");
+        match fixture.public_line {
+            Some(expected) => assert_eq!(
+                line.unwrap_or_else(|error| panic!("{}: {error}", fixture.name)),
+                expected,
+                "{}: re-derived public key line changed",
+                fixture.name
+            ),
+            None => assert!(
+                matches!(line, Err(GenerateError::Ssh(_))),
+                "{}: public_key_line must return an error",
+                fixture.name
+            ),
+        }
+    }
+
+    // An RSA key of 2047 bits matches only its exact size.
+    let rsa_2047 = include_bytes!("fixtures/ssh/openssh-rsa-2047");
+    for (bits, expected) in [(2046, false), (2047, true), (2048, false)] {
+        assert_eq!(
+            private_key_matches(rsa_2047, SshAlgorithmParams::Rsa { bits }),
+            expected,
+            "openssh-rsa-2047 vs Rsa {{ bits: {bits} }}"
+        );
+    }
+}
+
 #[test]
 fn public_key_line_rejects_garbage() {
     assert!(matches!(

@@ -11,7 +11,7 @@ use generated_secrets_core::generate::{
     GenerateError, generate_bytes, generate_chars, generate_ssh, htpasswd_line, htpasswd_verifies,
     os_seeded_rng, private_key_matches, public_key_line,
 };
-use rand_core::RngCore;
+use rand_core::Rng;
 use support::seeded_rng;
 
 fn alnum() -> Vec<u8> {

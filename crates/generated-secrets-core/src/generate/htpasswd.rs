@@ -4,7 +4,7 @@
 
 use bcrypt::Version;
 use generated_secrets_api::constants::BCRYPT_COST;
-use rand_core::CryptoRngCore;
+use rand_core::CryptoRng;
 
 use super::GenerateError;
 use crate::value::SecretValue;
@@ -16,16 +16,15 @@ use crate::value::SecretValue;
 ///
 /// # Errors
 ///
-/// [`GenerateError::Rng`] if the RNG fails; [`GenerateError::Bcrypt`] if
-/// hashing fails.
-pub fn htpasswd_line<R: CryptoRngCore + ?Sized>(
+/// [`GenerateError::Bcrypt`] if hashing fails. Drawing the salt cannot fail:
+/// a [`CryptoRng`] is infallible by type.
+pub fn htpasswd_line<R: CryptoRng + ?Sized>(
     username: &str,
     password: &SecretValue,
     rng: &mut R,
 ) -> Result<SecretValue, GenerateError> {
     let mut salt = [0_u8; 16];
-    rng.try_fill_bytes(&mut salt)
-        .map_err(|_| GenerateError::Rng)?;
+    rng.fill_bytes(&mut salt);
     let parts = bcrypt::hash_with_salt(password.expose(), BCRYPT_COST, salt)
         .map_err(|_| GenerateError::Bcrypt)?;
     let hash = parts.format_for_version(Version::TwoY);

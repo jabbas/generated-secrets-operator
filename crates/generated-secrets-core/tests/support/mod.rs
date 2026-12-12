@@ -15,10 +15,10 @@ use jiff::Timestamp;
 use k8s_openapi::api::core::v1::Secret;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::ObjectMeta;
 use rand_chacha::ChaCha20Rng;
-use rand_core::{CryptoRngCore, SeedableRng};
+use rand_core::{CryptoRng, SeedableRng};
 
 /// A deterministic cryptographic RNG for reproducible tests.
-pub fn seeded_rng(seed: u64) -> impl CryptoRngCore {
+pub fn seeded_rng(seed: u64) -> impl CryptoRng {
     ChaCha20Rng::seed_from_u64(seed)
 }
 

@@ -5,7 +5,7 @@
 use data_encoding::{BASE32, BASE64, BASE64URL, HEXLOWER};
 use generated_secrets_api::resolve::BytesParams;
 use generated_secrets_api::v1alpha1::Encoding;
-use rand_core::CryptoRngCore;
+use rand_core::CryptoRng;
 use zeroize::Zeroizing;
 
 use super::GenerateError;
@@ -18,7 +18,7 @@ use crate::value::SecretValue;
 ///
 /// Currently infallible; the `Result` keeps the signature uniform with the
 /// other generators.
-pub fn generate_bytes<R: CryptoRngCore + ?Sized>(
+pub fn generate_bytes<R: CryptoRng + ?Sized>(
     p: &BytesParams,
     rng: &mut R,
 ) -> Result<SecretValue, GenerateError> {

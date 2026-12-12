@@ -31,7 +31,7 @@ use jiff::Timestamp;
 use k8s_openapi::ByteString;
 use k8s_openapi::api::core::v1::Secret;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::{ObjectMeta, OwnerReference, Time};
-use rand_core::CryptoRngCore;
+use rand_core::CryptoRng;
 
 use crate::fingerprint::Slot;
 use crate::generate::GenerateError;
@@ -144,7 +144,7 @@ impl PlannedEvent {
 ///
 /// `now` is truncated to whole seconds; the `generated-at` annotation and the
 /// status times use that instant.
-pub fn plan<R: CryptoRngCore + ?Sized>(
+pub fn plan<R: CryptoRng + ?Sized>(
     spec: &GeneratedSecret,
     existing: Option<&Secret>,
     now: Timestamp,

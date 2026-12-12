@@ -8,7 +8,7 @@
 
 use generated_secrets_api::resolve::SshAlgorithmParams;
 use generated_secrets_api::v1alpha1::EcdsaCurve;
-use rand_core::CryptoRngCore;
+use rand_core::CryptoRng;
 use ssh_key::LineEnding;
 use ssh_key::PrivateKey;
 use ssh_key::private::{EcdsaKeypair, Ed25519Keypair, KeypairData, RsaKeypair};
@@ -42,20 +42,17 @@ fn ssh_curve(curve: EcdsaCurve) -> ssh_key::EcdsaCurve {
 ///
 /// [`GenerateError::Ssh`] if the key cannot be generated or encoded (for
 /// example an unsupported RSA size).
-pub fn generate_ssh<R: CryptoRngCore + ?Sized>(
+pub fn generate_ssh<R: CryptoRng + ?Sized>(
     alg: SshAlgorithmParams,
     comment: &str,
     rng: &mut R,
 ) -> Result<SshKeyPair, GenerateError> {
-    // `&mut R` is itself a `CryptoRngCore`, which lets the unsized `R` reach
-    // ssh-key's `&mut impl CryptoRngCore` parameters.
-    let mut rng = rng;
     let key_data = match alg {
-        SshAlgorithmParams::Ed25519 => KeypairData::from(Ed25519Keypair::random(&mut rng)),
-        SshAlgorithmParams::Rsa { bits } => RsaKeypair::random(&mut rng, usize::from(bits))
+        SshAlgorithmParams::Ed25519 => KeypairData::from(Ed25519Keypair::random(rng)),
+        SshAlgorithmParams::Rsa { bits } => RsaKeypair::random(rng, usize::from(bits))
             .map(KeypairData::from)
             .map_err(|_| ssh_error("rsa key generation failed"))?,
-        SshAlgorithmParams::Ecdsa { curve } => EcdsaKeypair::random(&mut rng, ssh_curve(curve))
+        SshAlgorithmParams::Ecdsa { curve } => EcdsaKeypair::random(rng, ssh_curve(curve))
             .map(KeypairData::from)
             .map_err(|_| ssh_error("ecdsa key generation failed"))?,
     };
@@ -97,7 +94,7 @@ pub fn public_key_line(private_key: &[u8], comment: &str) -> Result<String, Gene
 
 /// Bit length of an RSA modulus.
 fn modulus_bits(n: &ssh_key::Mpint) -> Option<usize> {
-    let (first, rest) = n.as_positive_bytes()?.split_first()?;
+    let (first, rest) = n.as_bytes().split_first()?;
     let used = 8 - u8::try_from(first.leading_zeros()).ok()?;
     Some(rest.len() * 8 + usize::from(used))
 }
@@ -110,7 +107,7 @@ pub fn private_key_matches(private_key: &[u8], alg: SshAlgorithmParams) -> bool 
     match (key.key_data(), alg) {
         (KeypairData::Ed25519(_), SshAlgorithmParams::Ed25519) => true,
         (KeypairData::Rsa(pair), SshAlgorithmParams::Rsa { bits }) => {
-            modulus_bits(&pair.public.n) == Some(usize::from(bits))
+            modulus_bits(pair.public().n()) == Some(usize::from(bits))
         }
         (KeypairData::Ecdsa(pair), SshAlgorithmParams::Ecdsa { curve }) => {
             pair.curve() == ssh_curve(curve)

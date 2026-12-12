@@ -93,6 +93,10 @@ pub fn public_key_line(private_key: &[u8], comment: &str) -> Result<String, Gene
 }
 
 /// Bit length of an RSA modulus.
+///
+/// Computed from the modulus bytes rather than taken from ssh-key's
+/// `key_size()`, which is `bytes * 8` and so reports 2048 for a 2047-bit
+/// modulus (pinned by the `openssh-rsa-2047` fixture).
 fn modulus_bits(n: &ssh_key::Mpint) -> Option<usize> {
     let (first, rest) = n.as_bytes().split_first()?;
     let used = 8 - u8::try_from(first.leading_zeros()).ok()?;

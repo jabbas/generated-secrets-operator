@@ -130,9 +130,6 @@ pub fn generate_chars<R: CryptoRng + ?Sized>(
 
 #[cfg(test)]
 mod tests {
-    // Tests report through panics.
-    #![allow(clippy::indexing_slicing)]
-
     use std::convert::Infallible;
 
     use rand_core::{TryCryptoRng, TryRng};

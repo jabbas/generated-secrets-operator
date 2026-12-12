@@ -626,6 +626,56 @@ fn ssh_adversarial_fixtures() {
     }
 }
 
+/// A generated private key is an OpenSSH PEM block with LF line endings and
+/// base64 wrapped at 70 columns (all lines but the last are full), exactly as
+/// `ssh-keygen` writes it. Failure messages carry lengths only, never key text.
+// Test helper: reports through panics (clippy exempts only `#[test]` functions).
+#[allow(clippy::unwrap_used)]
+fn assert_openssh_pem_layout(params: SshAlgorithmParams, seed: u64) {
+    let pair = generate_ssh(params, "layout", &mut seeded_rng(seed)).unwrap();
+    let private = pair.private_key.expose();
+    assert!(!private.contains(&b'\r'), "{params:?}: CR in private key");
+
+    let text = std::str::from_utf8(private).unwrap();
+    assert!(text.ends_with('\n'), "{params:?}: no final LF");
+    let lines: Vec<&str> = text.lines().collect();
+    let (begin, rest) = lines.split_first().unwrap();
+    let (end, body) = rest.split_last().unwrap();
+    assert_eq!(*begin, "-----BEGIN OPENSSH PRIVATE KEY-----", "{params:?}");
+    assert_eq!(*end, "-----END OPENSSH PRIVATE KEY-----", "{params:?}");
+
+    let (last, full) = body.split_last().unwrap();
+    for (index, line) in full.iter().enumerate() {
+        assert_eq!(line.len(), 70, "{params:?}: body line {index} length");
+    }
+    assert!(
+        (1..=70).contains(&last.len()),
+        "{params:?}: last body line length {}",
+        last.len()
+    );
+}
+
+#[test]
+fn ssh_private_key_pem_layout() {
+    for (params, seed) in [
+        (ED25519, 10),
+        (RSA_2048, 11),
+        (P256, 12),
+        (P384, 13),
+        (P521, 14),
+    ] {
+        assert_openssh_pem_layout(params, seed);
+    }
+}
+
+#[test]
+#[ignore = "slow: RSA 3072 and 4096"]
+fn ssh_private_key_pem_layout_large_rsa() {
+    for (params, seed) in [(RSA_3072, 15), (RSA_4096, 16)] {
+        assert_openssh_pem_layout(params, seed);
+    }
+}
+
 #[test]
 fn public_key_line_rejects_garbage() {
     assert!(matches!(

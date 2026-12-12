@@ -28,7 +28,7 @@ sha2.workspace = true
 # Explicit minimal features (not the `crypto` alias, which could grow): ed25519,
 # RSA and the three NIST curves for generation, OpenSSH encoding with `std`.
 # No `dsa`, `encryption`, `ppk`, `mldsa*` or `sha1`: they pull crates we do not use.
-ssh-key = { version = "0.7", default-features = false, features = ["ed25519", "p256", "p384", "p521", "rsa", "std"] }
+ssh-key = { version = "0.7", default-features = false, features = ["alloc", "ed25519", "p256", "p384", "p521", "rand_core", "rsa", "std"] }
 thiserror.workspace = true
 zeroize.workspace = true
 

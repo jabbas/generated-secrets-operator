@@ -573,11 +573,11 @@ macro_rules! adversarial {
     };
 }
 
-/// Pins how stored keys that are not plain `ssh-keygen` / crate output are
-/// treated today (ssh-key 0.6): odd comments, line endings, trailing data and
-/// an RSA size no supported parameter set names. The expected values are
-/// whatever the code did when the fixtures were added; they must not change
-/// (see `fixtures/ssh/README.md`).
+/// Pins how the code treated stored keys that are not plain `ssh-keygen` /
+/// crate output when the fixtures were added (ssh-key 0.6): odd comments, line
+/// endings, trailing data and an RSA size no supported parameter set names.
+/// The expectations are frozen; they must not change (see
+/// `fixtures/ssh/README.md`).
 #[test]
 fn ssh_adversarial_fixtures() {
     let fixtures = [

@@ -14,7 +14,7 @@ use generated_secrets_api::constants::BCRYPT_COST;
 use generated_secrets_api::resolve::{
     Generator, ResolvedBasicAuth, ResolvedField, ResolvedKind, ResolvedSpec, ResolvedSsh,
 };
-use rand_core::CryptoRngCore;
+use rand_core::CryptoRng;
 
 use crate::fingerprint::{
     Fingerprint, FingerprintMap, Slot, canonical_htpasswd, expected_fingerprints, fingerprint_of,
@@ -74,7 +74,7 @@ impl Decision {
 ///
 /// # Errors
 /// A generator failed. The error never contains secret material.
-pub fn decide<R: CryptoRngCore + ?Sized>(
+pub fn decide<R: CryptoRng + ?Sized>(
     spec: &ResolvedSpec,
     inv: Option<&Inventory>,
     force_all: bool,
@@ -172,7 +172,7 @@ impl<'a> Decider<'a> {
         self.decision.outcomes.insert(slot, outcome);
     }
 
-    fn field<R: CryptoRngCore + ?Sized>(
+    fn field<R: CryptoRng + ?Sized>(
         &mut self,
         field: &ResolvedField,
         rng: &mut R,
@@ -200,7 +200,7 @@ impl<'a> Decider<'a> {
     }
 
     /// Rule 7.
-    fn ssh<R: CryptoRngCore + ?Sized>(
+    fn ssh<R: CryptoRng + ?Sized>(
         &mut self,
         ssh: &ResolvedSsh,
         rng: &mut R,
@@ -231,9 +231,7 @@ impl<'a> Decider<'a> {
             }
             Verdict::Generate(outcome) => outcome,
         };
-        // `&mut R` is a sized `CryptoRngCore` for ssh-key's generic parameters.
-        let mut rng = rng;
-        let pair = generate_ssh(ssh.algorithm, &ssh.comment, &mut rng)?;
+        let pair = generate_ssh(ssh.algorithm, &ssh.comment, rng)?;
         let public = public_key_line(pair.private_key.expose(), &ssh.comment)?;
         self.put(&ssh.private_key_key, pair.private_key);
         self.put(&ssh.public_key_key, SecretValue::new(public.into_bytes()));
@@ -242,7 +240,7 @@ impl<'a> Decider<'a> {
     }
 
     /// Rule 8.
-    fn basic_auth<R: CryptoRngCore + ?Sized>(
+    fn basic_auth<R: CryptoRng + ?Sized>(
         &mut self,
         basic: &ResolvedBasicAuth,
         rng: &mut R,

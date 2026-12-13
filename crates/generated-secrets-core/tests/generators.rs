@@ -11,7 +11,7 @@ use generated_secrets_core::generate::{
     GenerateError, generate_bytes, generate_chars, generate_ssh, htpasswd_line, htpasswd_verifies,
     os_seeded_rng, private_key_matches, public_key_line,
 };
-use rand_core::RngCore;
+use rand_core::Rng;
 use support::seeded_rng;
 
 fn alnum() -> Vec<u8> {
@@ -541,6 +541,138 @@ fn ssh_golden_fixtures() {
             "{}: re-derived public key line changed",
             golden.name
         );
+    }
+}
+
+/// An adversarial SSH fixture and what the code accepting stored keys does
+/// with it: the supported parameter sets it matches and the expected public
+/// line for comment `fixture` (`None` when `public_key_line` returns an error).
+struct Adversarial {
+    name: &'static str,
+    private_key: &'static [u8],
+    matching: &'static [SshAlgorithmParams],
+    public_line: Option<&'static str>,
+}
+
+macro_rules! adversarial {
+    ($name:literal, accepted as $matching:expr) => {
+        Adversarial {
+            name: $name,
+            private_key: include_bytes!(concat!("fixtures/ssh/", $name)),
+            matching: $matching,
+            public_line: Some(include_str!(concat!("fixtures/ssh/", $name, ".pub"))),
+        }
+    };
+    ($name:literal, rejected) => {
+        Adversarial {
+            name: $name,
+            private_key: include_bytes!(concat!("fixtures/ssh/", $name)),
+            matching: &[],
+            public_line: None,
+        }
+    };
+}
+
+/// Pins how the code treated stored keys that are not plain `ssh-keygen` /
+/// crate output when the fixtures were added (ssh-key 0.6): odd comments, line
+/// endings, trailing data and an RSA size no supported parameter set names.
+/// The expectations are frozen; they must not change (see
+/// `fixtures/ssh/README.md`).
+#[test]
+fn ssh_adversarial_fixtures() {
+    let fixtures = [
+        adversarial!("crate-ed25519-empty-comment", accepted as &[ED25519]),
+        adversarial!("openssh-ed25519-utf8-comment", accepted as &[ED25519]),
+        adversarial!("crate-ed25519-crlf", accepted as &[ED25519]),
+        adversarial!("openssh-rsa-2048-crlf", accepted as &[RSA_2048]),
+        adversarial!("crate-ed25519-no-final-newline", accepted as &[ED25519]),
+        adversarial!("crate-ed25519-trailing-data", rejected),
+        // 2047 bits is no supported parameter set; checked separately below.
+        adversarial!("openssh-rsa-2047", accepted as &[]),
+    ];
+    for fixture in &fixtures {
+        for params in ALL_SSH_PARAMS {
+            assert_eq!(
+                private_key_matches(fixture.private_key, params),
+                fixture.matching.contains(&params),
+                "{} vs {params:?}",
+                fixture.name
+            );
+        }
+        let line = public_key_line(fixture.private_key, "fixture");
+        match fixture.public_line {
+            Some(expected) => assert_eq!(
+                line.unwrap_or_else(|error| panic!("{}: {error}", fixture.name)),
+                expected,
+                "{}: re-derived public key line changed",
+                fixture.name
+            ),
+            None => assert!(
+                matches!(line, Err(GenerateError::Ssh(_))),
+                "{}: public_key_line must return an error",
+                fixture.name
+            ),
+        }
+    }
+
+    // An RSA key of 2047 bits matches only its exact size.
+    let rsa_2047 = include_bytes!("fixtures/ssh/openssh-rsa-2047");
+    for (bits, expected) in [(2046, false), (2047, true), (2048, false)] {
+        assert_eq!(
+            private_key_matches(rsa_2047, SshAlgorithmParams::Rsa { bits }),
+            expected,
+            "openssh-rsa-2047 vs Rsa {{ bits: {bits} }}"
+        );
+    }
+}
+
+/// A generated private key is an OpenSSH PEM block with LF line endings and
+/// base64 wrapped at 70 columns (all lines but the last are full), exactly as
+/// `ssh-keygen` writes it. Failure messages carry lengths only, never key text.
+// Test helper: reports through panics (clippy exempts only `#[test]` functions).
+#[allow(clippy::unwrap_used)]
+fn assert_openssh_pem_layout(params: SshAlgorithmParams, seed: u64) {
+    let pair = generate_ssh(params, "layout", &mut seeded_rng(seed)).unwrap();
+    let private = pair.private_key.expose();
+    assert!(!private.contains(&b'\r'), "{params:?}: CR in private key");
+
+    let text = std::str::from_utf8(private).unwrap();
+    assert!(text.ends_with('\n'), "{params:?}: no final LF");
+    let lines: Vec<&str> = text.lines().collect();
+    let (begin, rest) = lines.split_first().unwrap();
+    let (end, body) = rest.split_last().unwrap();
+    assert_eq!(*begin, "-----BEGIN OPENSSH PRIVATE KEY-----", "{params:?}");
+    assert_eq!(*end, "-----END OPENSSH PRIVATE KEY-----", "{params:?}");
+
+    let (last, full) = body.split_last().unwrap();
+    for (index, line) in full.iter().enumerate() {
+        assert_eq!(line.len(), 70, "{params:?}: body line {index} length");
+    }
+    assert!(
+        (1..=70).contains(&last.len()),
+        "{params:?}: last body line length {}",
+        last.len()
+    );
+}
+
+#[test]
+fn ssh_private_key_pem_layout() {
+    for (params, seed) in [
+        (ED25519, 10),
+        (RSA_2048, 11),
+        (P256, 12),
+        (P384, 13),
+        (P521, 14),
+    ] {
+        assert_openssh_pem_layout(params, seed);
+    }
+}
+
+#[test]
+#[ignore = "slow: RSA 3072 and 4096"]
+fn ssh_private_key_pem_layout_large_rsa() {
+    for (params, seed) in [(RSA_3072, 15), (RSA_4096, 16)] {
+        assert_openssh_pem_layout(params, seed);
     }
 }
 

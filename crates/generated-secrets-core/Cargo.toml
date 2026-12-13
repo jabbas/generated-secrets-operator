@@ -14,6 +14,7 @@ workspace = true
 generated-secrets-api = { path = "../generated-secrets-api" }
 bcrypt = "0.19"
 data-encoding.workspace = true
+getrandom.workspace = true
 hex.workspace = true
 hmac.workspace = true
 # The timestamp type inside k8s-openapi's `Time`; keep the same 0.2 line so
@@ -24,8 +25,10 @@ rand_chacha.workspace = true
 rand_core.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
-# Stable 0.6 series (rand_core 0.6); the 0.7 line is release-candidate only.
-ssh-key = { version = "0.6.7", default-features = false, features = ["crypto", "std"] }
+# Explicit minimal features (not the `crypto` alias, which could grow): ed25519,
+# RSA and the three NIST curves for generation, OpenSSH encoding with `std`.
+# No `dsa`, `encryption`, `ppk`, `mldsa*` or `sha1`: they pull crates we do not use.
+ssh-key = { version = "0.7", default-features = false, features = ["alloc", "ed25519", "p256", "p384", "p521", "rand_core", "rsa", "std"] }
 thiserror.workspace = true
 zeroize.workspace = true
 

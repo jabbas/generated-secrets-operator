@@ -131,7 +131,9 @@ async fn examples_generate_secrets() {
             // Default deletionPolicy is Delete: a controller reference.
             assert_owned_by(&secret, &spec);
 
-            let event = env.wait_event(&ns, name, None, "Generated").await;
+            let event = env
+                .wait_event(&ns, name, Some(&uid(&spec)), "Generated")
+                .await;
             assert_eq!(event.type_.as_deref(), Some("Normal"));
         }
 
@@ -589,9 +591,10 @@ async fn conflict_with_unmanaged_secret() {
             .unwrap();
 
         let operator = env.start_default();
-        env.create_fixture(&ns, "v01-minimal-fields.yaml").await;
+        let spec = env.create_fixture(&ns, "v01-minimal-fields.yaml").await;
         env.wait_not_ready(&ns, name, "Conflict").await;
-        env.wait_event(&ns, name, None, "Conflict").await;
+        env.wait_event(&ns, name, Some(&uid(&spec)), "Conflict")
+            .await;
         tokio::time::sleep(Duration::from_secs(3)).await;
 
         let now = env.secrets(&ns).get(name).await.unwrap();
@@ -771,6 +774,8 @@ async fn leader_election_single_active() {
             settled.resource_version(),
             "status written again"
         );
+        env.wait_event(&ns, "v01-minimal-fields", Some(&uid(&first)), "Generated")
+            .await;
         let events = env
             .events(&ns, "v01-minimal-fields", Some(&uid(&first)))
             .await;

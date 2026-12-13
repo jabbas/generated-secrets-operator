@@ -201,6 +201,15 @@ repository can drop it short of dropping the CEL tests: the `cel` feature of
 `kube-cel` (or `cel`) drops `chrono`; it is tracked in
 [#48](https://github.com/jabbas/generated-secrets-operator/issues/48).
 
+The SBOM of a release nevertheless lists `chrono`, `cel` and `kube-cel`, so a
+scanner or a reader of the SBOM will see them. The reason is that syft builds the
+SBOM from the data that cargo-auditable embeds in the binary, and
+cargo-auditable records the `cargo metadata` of the whole workspace, which
+includes this dev-dependency feature. To verify that they are not compiled into
+the operator, run
+`cargo tree -e normal,build -p generated-secrets-operator -i chrono`: it reports
+no match (the same holds for `cel` and `kube-cel`).
+
 ## Release signing and SBOM
 
 Every release (`X.Y.Z` and `X.Y.Z-rc.N`, plain semver tags without a `v`
@@ -241,7 +250,9 @@ a `-sys` crate). syft and grype read it, so for each platform image:
   `pkg:cargo/…` purl) and nothing else: the image is `FROM scratch`, so there
   is no OS layer and no OS packages (the SBOMs of 0.1.0 and 0.1.1 also list the
   Debian packages of their distroless base). The release fails if an SBOM
-  lists fewer than 100 Rust crates. It does not contain
+  lists fewer than 100 Rust crates. It can list a few crates that are not
+  compiled in, namely the dev-dependencies `chrono`, `cel` and `kube-cel` (see
+  the advisory explanation above). It does not contain
   licence texts (those are in the image, see below), and it does not describe
   the chart or the Helm values;
 - the **vulnerability scan** (grype) checks the same set, the binary's crates,

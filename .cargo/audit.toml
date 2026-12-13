@@ -8,5 +8,8 @@ ignore = [
     # features (cel's default `chrono` feature), so nothing in this
     # repository can drop it short of dropping the CEL tests. Revisit when
     # kube-cel or cel drops chrono (issue 48; see deny.toml).
+    # The SBOM of a release still lists chrono, cel and kube-cel (cargo-auditable
+    # embeds the workspace-unified metadata); `cargo tree -e normal,build -p
+    # generated-secrets-operator -i chrono` reports no match.
     "RUSTSEC-2026-0543",
 ]

@@ -109,7 +109,8 @@ characters, no spaces) are prepended and appended verbatim.
 
 The `symbols` class is the 32 characters ``!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~``.
 
-Values come from the operating system's CSPRNG, sampled without modulo bias; the
+Values come from an in-process ChaCha20 generator that the operating system's
+entropy source seeds for each reconcile, sampled without modulo bias; the
 required characters are placed first and the result is shuffled.
 
 **Low entropy** is a warning, never a rejection: when a (re)generated value has

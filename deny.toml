@@ -7,7 +7,7 @@ yanked = "deny"
 ignore = [
     # `chrono` is unmaintained (informational; all versions affected, no
     # patched release; its maintainer recommends jiff). It is not a
-    # vulnerability. We have 0.4.45 only through the DEV-dependency feature
+    # vulnerability. We have 0.4.46 only through the DEV-dependency feature
     # `kube/cel` of generated-secrets-api: kube (feature "cel") -> kube-core ->
     # kube-cel -> cel -> chrono, used by tests/cel.rs to evaluate the CRD's CEL
     # rules client-side. It is not in the operator binary (the normal and build

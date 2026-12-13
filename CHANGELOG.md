@@ -4,17 +4,35 @@ All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until the API leaves
 `v1alpha1`, a breaking change is always listed under its release.
 
-## Unreleased
+## 0.2.2 - Unreleased
+
+A maintenance release: the `ssh-key` 0.7 crypto stack, dependency and tooling
+updates. No change to the API, the CRD or the chart templates. Generated key
+formats, defaults and the treatment of stored keys are unchanged.
 
 ### Changed
 
 - **`ssh-key` 0.7 and the matching crypto stack:** `ssh-key` 0.7.0 with
-  `rand_core` 0.10.1, `rand_chacha` 0.10.0, `getrandom` 0.4.3, `ed25519-dalek` 3.0.0,
+  `rand_core` 0.10.1, `rand_chacha` 0.10.0, `getrandom` 0.4.4, `ed25519-dalek` 3.0.0,
   `curve25519-dalek` 5.1.0, `rsa` 0.10.0, `p256`/`p384` 0.14.0, `p521` 0.14.1 and
   `crypto-bigint` 0.7.12. Generated key formats, defaults and stored keys are
   unchanged (verified by the golden and adversarial SSH fixtures); no stored key
   is regenerated or rewritten on upgrade. Renovate no longer holds `rand_core` and
   `rand_chacha`.
+- **`kube` 5.3.0** (5.2.0 before). Its release notes list, among others: idle
+  client connections are closed when no further requests follow, pending
+  scheduler items are released in FIFO order, a graceful-shutdown fix when the
+  store is not ready yet, a fix for panics when parsing a duration, a fix for
+  `exec` and `attach` hangs, and stricter validation of object names. The
+  operator code needed no change.
+- **Dependencies updated:** `clap` 4.6.10, `tokio` 1.54.2, `serde_json` (see
+  Security), and a lock file maintenance (including `chrono` 0.4.46).
+- **Rust toolchain 1.100.1** (1.100.0 before). The minimum supported Rust version
+  is unchanged at 1.100.
+- **Release tooling updated:** Helm 4.3.3, BuildKit 0.35.2, `cargo-zigbuild`
+  0.24.1, `cargo-auditable` 0.7.8, `cargo-deny` 0.22.3, cosign 2.6.6,
+  `taiki-e/install-action` 2.91.1 and `sigstore/cosign-installer` 4.1.4; every
+  pinned tool keeps its SHA-256.
 
 ### Security
 
@@ -29,7 +47,18 @@ All notable changes are documented here. The format follows
   in 0.7.6) and RUSTSEC-2023-0071 (`rsa`) are gone from `cargo deny` and
   `cargo audit`: the lock file now resolves versions that neither tool reports. The
   only remaining ignore is RUSTSEC-2026-0543 (`chrono` unmaintained, dev
-  dependency only). See [Security](docs/security.md).
+  dependency only). It covers every `chrono` version ("unmaintained, no safe
+  upgrade"), so the ignore stays; see
+  [issue 48](https://github.com/jabbas/generated-secrets-operator/issues/48) and
+  [Security](docs/security.md).
+
+### Documentation
+
+- The digest recipe lists the platform digests (`crane`), the 0.2.1 home-lab
+  test report is added, the 0.2.1 release date is set, and the documentation
+  names 0.2.2. The statement on randomness in the API reference now matches
+  [Security](docs/security.md): an in-process ChaCha20 generator seeded by the
+  operating system.
 
 ## 0.2.1 - 2026-11-29
 

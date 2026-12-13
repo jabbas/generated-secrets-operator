@@ -782,18 +782,30 @@ impl Env {
             .collect()
     }
 
-    /// Waits for an event with `reason` regarding `ns/name` (and `uid`).
+    /// Waits (at most [`TIMEOUT`], polling every [`POLL`]) for an event with
+    /// `reason` regarding `ns/name` (and `uid`). On timeout the panic lists the
+    /// reasons that were there, so a failure shows what was observed.
     pub async fn wait_event(&self, ns: &str, name: &str, uid: Option<&str>, reason: &str) -> Event {
-        wait_until(
-            &format!("event {reason} on GeneratedSecret {ns}/{name}"),
-            || async move {
-                self.events(ns, name, uid)
-                    .await
-                    .into_iter()
-                    .find(|event| event.reason.as_deref() == Some(reason))
-            },
-        )
-        .await
+        let deadline = tokio::time::Instant::now() + TIMEOUT;
+        loop {
+            let events = self.events(ns, name, uid).await;
+            let wanted = events
+                .iter()
+                .find(|event| event.reason.as_deref() == Some(reason));
+            if let Some(event) = wanted {
+                return event.clone();
+            }
+            let observed: Vec<_> = events
+                .iter()
+                .map(|event| event.reason.as_deref().unwrap_or("<none>"))
+                .collect();
+            assert!(
+                tokio::time::Instant::now() < deadline,
+                "timed out after {TIMEOUT:?} waiting for event {reason} on GeneratedSecret \
+                 {ns}/{name}; observed: {observed:?}"
+            );
+            tokio::time::sleep(POLL).await;
+        }
     }
 
     /// The holder of this test's Lease, if any.

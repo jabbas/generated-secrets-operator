@@ -50,7 +50,8 @@ always installs the image of the same release.
 ## Requirements
 
 - Kubernetes **1.34 or newer**. CI tests 1.34 and 1.37.
-- Helm 4. The chart is tested with Helm 4 only (CI uses v4.3.2); see
+- Helm 4. The chart is tested with Helm 4 only (CI pins the version in
+  `.github/workflows/ci.yml`); see
   [Helm 4 and field conflicts](#helm-4-and-field-conflicts). Helm 3 (3.8 or
   newer for the OCI channel, any Helm 3 for the HTTP repository) should work,
   but it is not tested.

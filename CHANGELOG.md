@@ -31,8 +31,8 @@ formats, defaults and the treatment of stored keys are unchanged.
   is unchanged at 1.100.
 - **Release tooling updated:** Helm 4.3.3, BuildKit 0.35.2, `cargo-zigbuild`
   0.24.1, `cargo-auditable` 0.7.8, `cargo-deny` 0.22.3, cosign 2.6.6,
-  `taiki-e/install-action` 2.91.1 and `sigstore/cosign-installer` 4.1.4; every
-  pinned tool keeps its SHA-256.
+  `taiki-e/install-action` 2.91.1 and `sigstore/cosign-installer` 4.1.4; the
+  checksum-pinned release tools keep their pinned SHA-256.
 
 ### Security
 

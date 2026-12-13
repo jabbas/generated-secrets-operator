@@ -637,8 +637,8 @@ async fn apply_failure_is_reported_and_retried() {
         env.set_secret_verbs(SECRET_VERBS).await;
         let recovered = env.wait_ready(&ns, name).await;
         assert_eq!(recovered.status.unwrap().observed_generation, Some(1));
-        let reasons = env.event_reasons(&ns, name, Some(&spec_uid)).await;
-        assert!(reasons.iter().any(|r| r == "Generated"), "{reasons:?}");
+        env.wait_event(&ns, name, Some(&spec_uid), "Generated")
+            .await;
 
         // An update whose apply is rejected keeps the previous generation.
         let before = data(&env.secrets(&ns).get(name).await.unwrap());
@@ -793,6 +793,9 @@ async fn leader_election_single_active() {
 
         let second = env.create_fixture(&ns, "v09-bytes-hex.yaml").await;
         env.wait_ready(&ns, "v09-bytes-hex").await;
+        // The status is written before the events are published.
+        env.wait_event(&ns, "v09-bytes-hex", Some(&uid(&second)), "Generated")
+            .await;
         let events = env.events(&ns, "v09-bytes-hex", Some(&uid(&second))).await;
         assert!(!events.is_empty());
         for event in &events {

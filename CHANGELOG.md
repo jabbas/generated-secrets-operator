@@ -4,7 +4,7 @@ All notable changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until the API leaves
 `v1alpha1`, a breaking change is always listed under its release.
 
-## 0.2.2 - Unreleased
+## 0.2.2 - 2026-12-13
 
 A maintenance release: the `ssh-key` 0.7 crypto stack, dependency and tooling
 updates. No change to the API, the CRD or the chart templates. Generated key

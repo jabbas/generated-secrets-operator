@@ -12,8 +12,8 @@
 set -euo pipefail
 
 # renovate: datasource=github-releases depName=mikefarah/yq
-YQ_VERSION=v4.54.3
-YQ_SHA256=09a25baa0e136b8633949e03117fc82cb9e50d10910f988ef17a1305539ebce4
+YQ_VERSION=v4.55.1
+YQ_SHA256=9712220c831772cd6f82598900dafb30542ba525d0345d8b0b7eda5fe7bd12ee
 
 archive="yq_linux_amd64.tar.gz"
 dir="${RUNNER_TEMP:?RUNNER_TEMP is not set (this script is for Actions runners)}/tools/bin"

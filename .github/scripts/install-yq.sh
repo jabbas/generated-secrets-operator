@@ -12,7 +12,7 @@
 set -euo pipefail
 
 # renovate: datasource=github-releases depName=mikefarah/yq
-YQ_VERSION=v4.54.3
+YQ_VERSION=v4.55.1
 YQ_SHA256=09a25baa0e136b8633949e03117fc82cb9e50d10910f988ef17a1305539ebce4
 
 archive="yq_linux_amd64.tar.gz"

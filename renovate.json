@@ -119,13 +119,23 @@
       "semanticCommitScope": "deps"
     },
     {
-      "description": "kube and k8s-openapi move together, in one PR for every update type (a kube major needs the matching k8s-openapi). Placed after the cargo rules above so its groupName wins; separateMajorMinor false keeps the kube major in the same group branch instead of a separate `major-kube` one. The workspace pins a k8s-openapi Kubernetes feature (`v1_34`): review it in the PR, Renovate does not change it",
+      "description": "kube and k8s-openapi move together, in one PR for every update type (a kube major needs the matching k8s-openapi). Placed after the cargo rules above so its groupName wins; separateMajorMinor false keeps the kube major in the same group branch instead of a separate `major-kube` one. The workspace pins a k8s-openapi Kubernetes feature (`v1_34`): review it in the PR, Renovate does not change it. The PR body carries a reminder to check whether `chrono` has left Cargo.lock (#48)",
       "matchManagers": ["cargo"],
       "matchPackageNames": ["kube", "kube-*", "k8s-openapi"],
       "groupName": "kube",
       "separateMajorMinor": false,
       "semanticCommitType": "chore",
-      "semanticCommitScope": "deps"
+      "semanticCommitScope": "deps",
+      "prBodyNotes": [
+        "**Check `chrono` (#48):** if `grep -c 'name = \"chrono\"' Cargo.lock` is 0 on this branch, `kube-cel` no longer brings it in. Remove the RUSTSEC-2026-0543 ignore from `deny.toml` and `.cargo/audit.toml` and its paragraphs in `docs/security.md` in this PR, then close #48."
+      ]
+    },
+    {
+      "description": "Lock file maintenance can bring a new kube-core and kube-cel: same chrono reminder as the kube group (#48)",
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "prBodyNotes": [
+        "**Check `chrono` (#48):** if `grep -c 'name = \"chrono\"' Cargo.lock` is 0 on this branch, `kube-cel` no longer brings it in. Remove the RUSTSEC-2026-0543 ignore from `deny.toml` and `.cargo/audit.toml` and its paragraphs in `docs/security.md` in this PR, then close #48."
+      ]
     },
     {
       "description": "The Rust toolchain: `channel` of rust-toolchain.toml (built-in rust-toolchain manager) and `rust-version` of Cargo.toml (custom manager above) are one dependency `rust`, so every update is ONE pull request that moves both; never a partial update",

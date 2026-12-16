@@ -90,10 +90,7 @@
   ],
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["before 6am on monday"],
-    "prBodyNotes": [
-      "**Check `chrono` (#48):** if `grep -c 'name = \"chrono\"' Cargo.lock` is 0 on this branch, `kube-cel` no longer brings it in. Remove the RUSTSEC-2026-0543 ignore from `deny.toml` and `.cargo/audit.toml` and its paragraphs in `docs/security.md` in this PR, then close #48."
-    ]
+    "schedule": ["before 6am on monday"]
   },
   "packageRules": [
     {
@@ -129,6 +126,13 @@
       "separateMajorMinor": false,
       "semanticCommitType": "chore",
       "semanticCommitScope": "deps",
+      "prBodyNotes": [
+        "**Check `chrono` (#48):** if `grep -c 'name = \"chrono\"' Cargo.lock` is 0 on this branch, `kube-cel` no longer brings it in. Remove the RUSTSEC-2026-0543 ignore from `deny.toml` and `.cargo/audit.toml` and its paragraphs in `docs/security.md` in this PR, then close #48."
+      ]
+    },
+    {
+      "description": "Lock file maintenance can bring a new kube-core and kube-cel: same chrono reminder as the kube group (#48)",
+      "matchUpdateTypes": ["lockFileMaintenance"],
       "prBodyNotes": [
         "**Check `chrono` (#48):** if `grep -c 'name = \"chrono\"' Cargo.lock` is 0 on this branch, `kube-cel` no longer brings it in. Remove the RUSTSEC-2026-0543 ignore from `deny.toml` and `.cargo/audit.toml` and its paragraphs in `docs/security.md` in this PR, then close #48."
       ]

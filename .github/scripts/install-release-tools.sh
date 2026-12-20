@@ -26,11 +26,11 @@
 set -euo pipefail
 
 # renovate: datasource=github-releases depName=anchore/syft extractVersion=^v(?<version>.+)$
-SYFT_VERSION=1.57.2
+SYFT_VERSION=1.58.0
 SYFT_SHA256=ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
 
 # renovate: datasource=github-releases depName=anchore/grype extractVersion=^v(?<version>.+)$
-GRYPE_VERSION=0.122.1
+GRYPE_VERSION=0.124.0
 GRYPE_SHA256=f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538
 
 # renovate: datasource=github-releases depName=google/go-containerregistry extractVersion=^v(?<version>.+)$
@@ -38,7 +38,7 @@ CRANE_VERSION=0.22.1
 CRANE_SHA256=0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
 
 # renovate: datasource=github-releases depName=oras-project/oras extractVersion=^v(?<version>.+)$
-ORAS_VERSION=1.4.0
+ORAS_VERSION=1.5.0
 ORAS_SHA256=d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1
 
 # renovate: datasource=github-releases depName=rhysd/actionlint extractVersion=^v(?<version>.+)$

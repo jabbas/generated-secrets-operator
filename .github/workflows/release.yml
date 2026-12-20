@@ -203,7 +203,7 @@ jobs:
           # cargo-auditable embeds the dependency list in the binary, so the
           # SBOM and the vulnerability scan see the crates. The image is
           # `FROM scratch`, so the binary's crates are all there is to see.
-          tool: cargo-zigbuild@0.25.0,cargo-auditable@0.7.8
+          tool: cargo-zigbuild@0.25.1,cargo-auditable@0.7.8
       - name: Install zig
         run: |
           python3 -m venv "$RUNNER_TEMP/zig-venv"

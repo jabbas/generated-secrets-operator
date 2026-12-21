@@ -22,23 +22,23 @@ pub fn seeded_rng(seed: u64) -> impl CryptoRng {
     ChaCha20Rng::seed_from_u64(seed)
 }
 
-/// Name of the `GeneratedSecret` built by [`secret_spec`].
-pub const SPEC_NAME: &str = "db";
-/// Namespace of the `GeneratedSecret` built by [`secret_spec`].
-pub const SPEC_NAMESPACE: &str = "apps";
-/// UID of the `GeneratedSecret` built by [`secret_spec`].
-pub const SPEC_UID: &str = "11111111-2222-3333-4444-555555555555";
+/// Name of the `GeneratedSecret` built by [`generated_secret`].
+pub const OWNER_NAME: &str = "db";
+/// Namespace of the `GeneratedSecret` built by [`generated_secret`].
+pub const OWNER_NAMESPACE: &str = "apps";
+/// UID of the `GeneratedSecret` built by [`generated_secret`].
+pub const OWNER_UID: &str = "11111111-2222-3333-4444-555555555555";
 
-/// A `GeneratedSecret` named [`SPEC_NAME`] in [`SPEC_NAMESPACE`] with UID
-/// [`SPEC_UID`] and generation 1, whose `spec` is the given YAML.
+/// A `GeneratedSecret` named [`OWNER_NAME`] in [`OWNER_NAMESPACE`] with UID
+/// [`OWNER_UID`] and generation 1, whose `spec` is the given YAML.
 ///
 /// # Panics
 /// The YAML is not a valid `GeneratedSecretSpec`.
-pub fn secret_spec(yaml: &str) -> GeneratedSecret {
+pub fn generated_secret(yaml: &str) -> GeneratedSecret {
     let body: GeneratedSecretSpec = serde_norway::from_str(yaml).expect("manifest deserializes");
-    let mut spec = GeneratedSecret::new(SPEC_NAME, body);
-    spec.metadata.namespace = Some(SPEC_NAMESPACE.to_owned());
-    spec.metadata.uid = Some(SPEC_UID.to_owned());
+    let mut spec = GeneratedSecret::new(OWNER_NAME, body);
+    spec.metadata.namespace = Some(OWNER_NAMESPACE.to_owned());
+    spec.metadata.uid = Some(OWNER_UID.to_owned());
     spec.metadata.generation = Some(1);
     spec
 }
@@ -122,12 +122,12 @@ pub fn string_map(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// A Secret named [`SPEC_NAME`] with the given labels and string data.
+/// A Secret named [`OWNER_NAME`] with the given labels and string data.
 pub fn foreign_secret(labels: &[(&str, &str)], data: &[(&str, &str)]) -> Secret {
     Secret {
         metadata: ObjectMeta {
-            name: Some(SPEC_NAME.to_owned()),
-            namespace: Some(SPEC_NAMESPACE.to_owned()),
+            name: Some(OWNER_NAME.to_owned()),
+            namespace: Some(OWNER_NAMESPACE.to_owned()),
             labels: Some(string_map(labels)),
             ..ObjectMeta::default()
         },

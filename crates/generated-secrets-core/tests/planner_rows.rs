@@ -21,17 +21,18 @@ use jiff::Timestamp;
 use k8s_openapi::api::core::v1::Secret;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::OwnerReference;
 use support::{
-    DAY, SPEC_NAME, SPEC_NAMESPACE, SPEC_UID, annotation, applied, earlier, foreign_secret, later,
-    next_generation, now, reasons, secret_spec, seeded_rng, string_map, value, with_status,
+    DAY, OWNER_NAME, OWNER_NAMESPACE, OWNER_UID, annotation, applied, earlier, foreign_secret,
+    generated_secret, later, next_generation, now, reasons, seeded_rng, string_map, value,
+    with_status,
 };
 
 /// Plans `old` at [`now`], then `new` (generation 2, status of the first
 /// plan) against the Secret the first plan produced, at `at`.
 fn change(old: &str, new: &str, at: Timestamp) -> (Secret, Plan, Plan) {
-    let spec = secret_spec(old);
+    let spec = generated_secret(old);
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let secret = applied(&first);
-    let spec = next_generation(secret_spec(new), &first);
+    let spec = next_generation(generated_secret(new), &first);
     let second = plan(&spec, Some(&secret), at, &mut seeded_rng(2));
     (secret, first, second)
 }
@@ -57,7 +58,7 @@ fn assert_ready(plan: &Plan) {
 
 #[test]
 fn row_01_new_generated_secret() {
-    let spec = secret_spec(
+    let spec = generated_secret(
         "{secret: {labels: {team: a}, annotations: {note: b}}, data: {username: app}, \
          fields: [{name: password}, {name: token, bytes: 32, encoding: hex}]}",
     );
@@ -67,8 +68,8 @@ fn row_01_new_generated_secret() {
         panic!("expected Apply, got {:?}", plan.action);
     };
     let meta = &secret.metadata;
-    assert_eq!(meta.name.as_deref(), Some(SPEC_NAME));
-    assert_eq!(meta.namespace.as_deref(), Some(SPEC_NAMESPACE));
+    assert_eq!(meta.name.as_deref(), Some(OWNER_NAME));
+    assert_eq!(meta.namespace.as_deref(), Some(OWNER_NAMESPACE));
     assert_eq!(secret.type_.as_deref(), Some("Opaque"));
 
     let data = secret.data.as_ref().expect("data");
@@ -83,12 +84,12 @@ fn row_01_new_generated_secret() {
     let labels = meta.labels.as_ref().expect("labels");
     assert_eq!(labels.len(), 3);
     assert_eq!(labels[LABEL_MANAGED_BY], MANAGED_BY_VALUE);
-    assert_eq!(labels[LABEL_OWNER_NAME], SPEC_NAME);
+    assert_eq!(labels[LABEL_OWNER_NAME], OWNER_NAME);
     assert_eq!(labels["team"], "a");
 
     let annotations = meta.annotations.as_ref().expect("annotations");
     assert_eq!(annotations["note"], "b");
-    assert_eq!(annotations[ANNOTATION_OWNER_UID], SPEC_UID);
+    assert_eq!(annotations[ANNOTATION_OWNER_UID], OWNER_UID);
     assert_eq!(annotations[ANNOTATION_GENERATED_AT], "2026-10-19T12:00:00Z");
     assert!(annotations[ANNOTATION_FINGERPRINTS].contains("\"field/password\""));
     assert!(annotations[ANNOTATION_FINGERPRINTS].contains("\"field/token\""));
@@ -100,13 +101,13 @@ fn row_01_new_generated_secret() {
 
     let owners = meta.owner_references.as_ref().expect("owner references");
     assert_eq!(owners.len(), 1);
-    assert_eq!(owners[0].uid, SPEC_UID);
+    assert_eq!(owners[0].uid, OWNER_UID);
     assert_eq!(owners[0].controller, Some(true));
 
     let status = &plan.status;
     assert_eq!(status.observed_generation, Some(1));
     assert_eq!(status.kind, Some(SecretKind::Fields));
-    assert_eq!(status.secret_name.as_deref(), Some(SPEC_NAME));
+    assert_eq!(status.secret_name.as_deref(), Some(OWNER_NAME));
     assert_eq!(
         status.last_generated_time.as_ref().map(|t| t.0),
         Some(now())
@@ -242,7 +243,7 @@ fn row_05_non_generating_changes_do_not_regenerate() {
     // The applied Secret no longer has our controller reference; the next
     // call recognises it by `owner-uid` and finds it up to date.
     let retain = next_generation(
-        secret_spec("{deletionPolicy: Retain, fields: [{name: password}]}"),
+        generated_secret("{deletionPolicy: Retain, fields: [{name: password}]}"),
         &second,
     );
     let again = plan(&retain, Some(&desired), later(2), &mut seeded_rng(3));
@@ -296,7 +297,7 @@ fn row_05_non_generating_changes_do_not_regenerate() {
 
 #[test]
 fn row_06_spec_metadata_changes_do_nothing() {
-    let spec = secret_spec("{rotation: {interval: 90d}, fields: [{name: password}]}");
+    let spec = generated_secret("{rotation: {interval: 90d}, fields: [{name: password}]}");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let secret = applied(&first);
 
@@ -313,7 +314,7 @@ fn row_06_spec_metadata_changes_do_nothing() {
 
 #[test]
 fn row_07_restart_reapply_and_cache_loss_do_nothing() {
-    let spec = secret_spec(
+    let spec = generated_secret(
         "{rotation: {interval: 90d}, data: {user: u}, \
          fields: [{name: a}, {name: b, bytes: 16, encoding: hex}]}",
     );
@@ -336,7 +337,7 @@ fn row_07_restart_reapply_and_cache_loss_do_nothing() {
 
 #[test]
 fn row_08_deleted_or_emptied_key_is_regenerated() {
-    let spec = secret_spec("fields: [{name: a}, {name: b}]");
+    let spec = generated_secret("fields: [{name: a}, {name: b}]");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let secret = applied(&first);
     let spec = with_status(spec, &first);
@@ -375,7 +376,7 @@ fn row_08_deleted_or_emptied_key_is_regenerated() {
 
 #[test]
 fn row_09_deleted_secret_is_fully_regenerated() {
-    let spec = secret_spec("{data: {user: u}, fields: [{name: a}, {name: b}]}");
+    let spec = generated_secret("{data: {user: u}, fields: [{name: a}, {name: b}]}");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let secret = applied(&first);
     let spec = with_status(spec, &first);
@@ -400,7 +401,7 @@ fn row_09_deleted_secret_is_fully_regenerated() {
 
 #[test]
 fn row_10_elapsed_interval_rotates_everything() {
-    let spec = secret_spec("{rotation: {interval: 90d}, data: {user: u}, sshKeyPair: {}}");
+    let spec = generated_secret("{rotation: {interval: 90d}, data: {user: u}, sshKeyPair: {}}");
     let first = plan(&spec, None, earlier(91), &mut seeded_rng(1));
     let secret = applied(&first);
     assert_eq!(
@@ -454,7 +455,7 @@ fn row_10_elapsed_interval_rotates_everything() {
     assert_eq!(due.requeue_after, Some(Duration::from_secs(90 * DAY)));
 
     // Plain fields rotate too; literals stay.
-    let spec = secret_spec(
+    let spec = generated_secret(
         "{rotation: {interval: 90d}, data: {user: u}, fields: [{name: a}, {name: b, bytes: 16, encoding: hex}]}",
     );
     let first = plan(&spec, None, earlier(91), &mut seeded_rng(1));
@@ -469,7 +470,7 @@ fn row_10_elapsed_interval_rotates_everything() {
     assert_eq!(due.events[0].message, "rotated keys: a, b");
 
     // Missed intervals coalesce into one rotation.
-    let spec = secret_spec("{rotation: {interval: 90d}, data: {user: u}, sshKeyPair: {}}");
+    let spec = generated_secret("{rotation: {interval: 90d}, data: {user: u}, sshKeyPair: {}}");
     let old = plan(&spec, None, earlier(400), &mut seeded_rng(1));
     let stale = applied(&old);
     let spec = with_status(spec, &old);
@@ -483,11 +484,11 @@ fn row_10_elapsed_interval_rotates_everything() {
 
 #[test]
 fn row_11_enabling_rotation_does_not_rotate() {
-    let spec = secret_spec("fields: [{name: a}]");
+    let spec = generated_secret("fields: [{name: a}]");
     let first = plan(&spec, None, earlier(10), &mut seeded_rng(1));
     let secret = applied(&first);
     let spec = next_generation(
-        secret_spec("{rotation: {interval: 90d}, fields: [{name: a}]}"),
+        generated_secret("{rotation: {interval: 90d}, fields: [{name: a}]}"),
         &first,
     );
 
@@ -555,12 +556,12 @@ fn assert_clock_started(p: &Plan, secret: &Secret) {
 /// Row 11: generated two years ago without rotation; enabling a 90-day
 /// rotation starts the clock now instead of rotating.
 fn enabled_with_a_past_due_anchor() {
-    let spec = secret_spec("fields: [{name: a}]");
+    let spec = generated_secret("fields: [{name: a}]");
     let first = plan(&spec, None, earlier(730), &mut seeded_rng(1));
     let secret = applied(&first);
     assert_eq!(first.status.next_rotation_time, None);
     let spec = next_generation(
-        secret_spec("{rotation: {interval: 90d}, fields: [{name: a}]}"),
+        generated_secret("{rotation: {interval: 90d}, fields: [{name: a}]}"),
         &first,
     );
 
@@ -583,7 +584,7 @@ fn enabled_with_a_past_due_anchor() {
 /// Row 11: with the status lost, nothing is scheduled, so a past-due anchor
 /// starts the clock now instead of rotating.
 fn lost_status_with_a_past_due_anchor() {
-    let spec = secret_spec("{rotation: {interval: 90d}, fields: [{name: a}]}");
+    let spec = generated_secret("{rotation: {interval: 90d}, fields: [{name: a}]}");
     let first = plan(&spec, None, earlier(200), &mut seeded_rng(1));
     let secret = applied(&first);
     // The status was lost (for example a restore without status).
@@ -595,19 +596,19 @@ fn lost_status_with_a_past_due_anchor() {
 /// anchor fell due; the re-enabled schedule starts now.
 fn re_enabled_rotation_does_not_rotate() {
     let rotating = "{rotation: {interval: 90d}, fields: [{name: a}]}";
-    let spec = secret_spec(rotating);
+    let spec = generated_secret(rotating);
     let first = plan(&spec, None, earlier(400), &mut seeded_rng(1));
     let secret = applied(&first);
     assert!(first.status.next_rotation_time.is_some());
 
     // Rotation removed: the schedule disappears from the status.
-    let spec = next_generation(secret_spec("fields: [{name: a}]"), &first);
+    let spec = next_generation(generated_secret("fields: [{name: a}]"), &first);
     let removed = plan(&spec, Some(&secret), earlier(300), &mut seeded_rng(2));
     assert_eq!(removed.status.next_rotation_time, None);
     let secret = applied(&removed);
 
     // Re-enabled long after the old anchor fell due.
-    let spec = next_generation(secret_spec(rotating), &removed);
+    let spec = next_generation(generated_secret(rotating), &removed);
     let again = plan(&spec, Some(&secret), now(), &mut seeded_rng(3));
     assert_clock_started(&again, &secret);
     assert!(again.events.is_empty(), "{:?}", again.events);
@@ -615,11 +616,11 @@ fn re_enabled_rotation_does_not_rotate() {
 
 #[test]
 fn row_12_removed_rotation_keeps_values() {
-    let spec = secret_spec("{rotation: {interval: 90d}, fields: [{name: a}]}");
+    let spec = generated_secret("{rotation: {interval: 90d}, fields: [{name: a}]}");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let secret = applied(&first);
     assert!(first.status.next_rotation_time.is_some());
-    let spec = next_generation(secret_spec("fields: [{name: a}]"), &first);
+    let spec = next_generation(generated_secret("fields: [{name: a}]"), &first);
 
     // Even long after the interval would have elapsed.
     let second = plan(&spec, Some(&secret), later(200), &mut seeded_rng(2));
@@ -641,7 +642,7 @@ fn row_12_removed_rotation_keeps_values() {
 #[test]
 fn row_13_deletion_policy_decides_the_owner_reference() {
     let delete = plan(
-        &secret_spec("{deletionPolicy: Delete, fields: [{name: a}]}"),
+        &generated_secret("{deletionPolicy: Delete, fields: [{name: a}]}"),
         None,
         now(),
         &mut seeded_rng(1),
@@ -652,13 +653,13 @@ fn row_13_deletion_policy_decides_the_owner_reference() {
         .expect("a Delete Secret is owned by the GeneratedSecret");
     assert_eq!(owners.len(), 1);
     assert_eq!(owners[0].kind, "GeneratedSecret");
-    assert_eq!(owners[0].name, SPEC_NAME);
-    assert_eq!(owners[0].uid, SPEC_UID);
+    assert_eq!(owners[0].name, OWNER_NAME);
+    assert_eq!(owners[0].uid, OWNER_UID);
     assert_eq!(owners[0].controller, Some(true));
     assert_eq!(owners[0].block_owner_deletion, Some(true));
 
     let retain = applied(&plan(
-        &secret_spec("{deletionPolicy: Retain, fields: [{name: a}]}"),
+        &generated_secret("{deletionPolicy: Retain, fields: [{name: a}]}"),
         None,
         now(),
         &mut seeded_rng(1),
@@ -668,10 +669,10 @@ fn row_13_deletion_policy_decides_the_owner_reference() {
         "a Retain Secret outlives the GeneratedSecret"
     );
     // It stays recognisable for a later adoption.
-    assert_eq!(annotation(&retain, ANNOTATION_OWNER_UID), Some(SPEC_UID));
+    assert_eq!(annotation(&retain, ANNOTATION_OWNER_UID), Some(OWNER_UID));
     assert_eq!(
         retain.metadata.labels.as_ref().unwrap()[LABEL_OWNER_NAME],
-        SPEC_NAME
+        OWNER_NAME
     );
 }
 
@@ -679,14 +680,14 @@ fn row_13_deletion_policy_decides_the_owner_reference() {
 fn row_14_recreated_generated_secret_adopts_the_retained_secret() {
     let retained = "{deletionPolicy: Retain, fields: [{name: a}, {name: b}]}";
     let secret = applied(&plan(
-        &secret_spec(retained),
+        &generated_secret(retained),
         None,
         now(),
         &mut seeded_rng(1),
     ));
 
     // Same parameters: everything is kept.
-    let mut recreated = secret_spec(retained);
+    let mut recreated = generated_secret(retained);
     recreated.metadata.uid = Some("new-uid".to_owned());
     let adopted = plan(&recreated, Some(&secret), later(1), &mut seeded_rng(2));
     let desired = applied(&adopted);
@@ -701,7 +702,7 @@ fn row_14_recreated_generated_secret_adopts_the_retained_secret() {
     // A key whose parameters changed meanwhile is regenerated; the matching
     // key is kept.
     let mut changed =
-        secret_spec("{deletionPolicy: Retain, fields: [{name: a}, {name: b, length: 40}]}");
+        generated_secret("{deletionPolicy: Retain, fields: [{name: a}, {name: b, length: 40}]}");
     changed.metadata.uid = Some("new-uid".to_owned());
     let adopted = plan(&changed, Some(&secret), later(1), &mut seeded_rng(2));
     let desired = applied(&adopted);
@@ -717,7 +718,7 @@ fn row_14_recreated_generated_secret_adopts_the_retained_secret() {
 fn adopting_with_a_past_due_anchor_does_not_rotate() {
     let retained = "{deletionPolicy: Retain, rotation: {interval: 90d}, fields: [{name: a}]}";
     let old = plan(
-        &secret_spec(retained),
+        &generated_secret(retained),
         None,
         earlier(730),
         &mut seeded_rng(1),
@@ -725,7 +726,7 @@ fn adopting_with_a_past_due_anchor_does_not_rotate() {
     let secret = applied(&old);
 
     // A new GeneratedSecret has no status, so nothing is scheduled yet.
-    let mut recreated = secret_spec(retained);
+    let mut recreated = generated_secret(retained);
     recreated.metadata.uid = Some("new-uid".to_owned());
     let adopted = plan(&recreated, Some(&secret), now(), &mut seeded_rng(2));
     assert_clock_started(&adopted, &secret);
@@ -735,7 +736,7 @@ fn adopting_with_a_past_due_anchor_does_not_rotate() {
 
 #[test]
 fn row_15_foreign_secret_is_a_conflict() {
-    let spec = secret_spec("fields: [{name: password}]");
+    let spec = generated_secret("fields: [{name: password}]");
     let existing = foreign_secret(&[("app", "x")], &[("password", "hunter2")]);
     let plan = plan(&spec, Some(&existing), now(), &mut seeded_rng(1));
 
@@ -747,7 +748,7 @@ fn row_15_foreign_secret_is_a_conflict() {
         ready.message,
         "Secret db exists and is not managed by this GeneratedSecret"
     );
-    assert_eq!(plan.status.secret_name.as_deref(), Some(SPEC_NAME));
+    assert_eq!(plan.status.secret_name.as_deref(), Some(OWNER_NAME));
     assert_eq!(plan.status.kind, Some(SecretKind::Fields));
     assert_eq!(plan.status.last_generated_time, None);
 
@@ -768,7 +769,7 @@ fn row_15_foreign_secret_is_a_conflict() {
     let mut controlled = foreign_secret(
         &[
             (LABEL_MANAGED_BY, MANAGED_BY_VALUE),
-            (LABEL_OWNER_NAME, SPEC_NAME),
+            (LABEL_OWNER_NAME, OWNER_NAME),
         ],
         &[("password", "hunter2")],
     );
@@ -793,7 +794,7 @@ fn row_15_foreign_secret_is_a_conflict() {
 
 #[test]
 fn row_16_lost_fingerprints_keep_values() {
-    let spec = secret_spec("fields: [{name: a}, {name: b}]");
+    let spec = generated_secret("fields: [{name: a}, {name: b}]");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let secret = applied(&first);
     let spec = with_status(spec, &first);
@@ -869,9 +870,9 @@ fn row_17_renamed_keys_move_values() {
 
 #[test]
 fn row_18_type_mismatch_is_a_conflict() {
-    let retained = secret_spec("{deletionPolicy: Retain, basicAuth: {username: admin}}");
+    let retained = generated_secret("{deletionPolicy: Retain, basicAuth: {username: admin}}");
     let secret = applied(&plan(&retained, None, now(), &mut seeded_rng(1)));
-    let spec = secret_spec(
+    let spec = generated_secret(
         "{deletionPolicy: Retain, secret: {type: kubernetes.io/basic-auth}, basicAuth: {username: admin}}",
     );
     let p = plan(&spec, Some(&secret), now(), &mut seeded_rng(2));
@@ -892,7 +893,7 @@ fn row_18_type_mismatch_is_a_conflict() {
 
 #[test]
 fn row_19_anchor_reset() {
-    let spec = secret_spec("{rotation: {interval: 90d}, fields: [{name: p}]}");
+    let spec = generated_secret("{rotation: {interval: 90d}, fields: [{name: p}]}");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let secret = applied(&first);
     let spec = with_status(spec, &first);

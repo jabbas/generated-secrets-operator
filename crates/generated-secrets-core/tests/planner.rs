@@ -20,13 +20,13 @@ use jiff::Timestamp;
 use k8s_openapi::ByteString;
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::OwnerReference;
 use support::{
-    SPEC_NAME, SPEC_UID, annotation, applied, later, now, reasons, secret_spec, seeded_rng, value,
-    with_status,
+    OWNER_NAME, OWNER_UID, annotation, applied, generated_secret, later, now, reasons, seeded_rng,
+    value, with_status,
 };
 
 #[test]
 fn same_generation_is_up_to_date() {
-    let spec = secret_spec("fields: [{name: password}]");
+    let spec = generated_secret("fields: [{name: password}]");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let secret = applied(&first);
 
@@ -45,12 +45,12 @@ fn same_generation_is_up_to_date() {
 
 #[test]
 fn removed_spec_label_triggers_reapply() {
-    let old = secret_spec("{secret: {labels: {team: a}}, fields: [{name: password}]}");
+    let old = generated_secret("{secret: {labels: {team: a}}, fields: [{name: password}]}");
     let first = plan(&old, None, now(), &mut seeded_rng(1));
     let secret = applied(&first);
     assert_eq!(secret.metadata.labels.as_ref().unwrap()["team"], "a");
 
-    let mut new = secret_spec("fields: [{name: password}]");
+    let mut new = generated_secret("fields: [{name: password}]");
     new.metadata.generation = Some(2);
     let new = with_status(new, &first);
     let p = plan(&new, Some(&secret), later(1), &mut seeded_rng(2));
@@ -78,7 +78,7 @@ fn removed_spec_label_triggers_reapply() {
 
 #[test]
 fn foreign_metadata_and_owners_do_not_count() {
-    let spec = secret_spec("fields: [{name: password}]");
+    let spec = generated_secret("fields: [{name: password}]");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let mut secret = applied(&first);
     let spec = with_status(spec, &first);
@@ -114,7 +114,7 @@ fn foreign_metadata_and_owners_do_not_count() {
 
 #[test]
 fn extra_data_key_or_changed_label_needs_apply() {
-    let spec = secret_spec("fields: [{name: password}]");
+    let spec = generated_secret("fields: [{name: password}]");
     let secret = applied(&plan(&spec, None, now(), &mut seeded_rng(1)));
 
     let mut extra = secret.clone();
@@ -141,7 +141,7 @@ fn extra_data_key_or_changed_label_needs_apply() {
 
 #[test]
 fn ssh_public_key_missing_is_rederived() {
-    let spec = secret_spec("sshKeyPair: {}");
+    let spec = generated_secret("sshKeyPair: {}");
     let secret = applied(&plan(&spec, None, now(), &mut seeded_rng(1)));
     let mut damaged = secret.clone();
     damaged.data.as_mut().unwrap().remove("ssh-publickey");
@@ -157,7 +157,7 @@ fn ssh_public_key_missing_is_rederived() {
 
 #[test]
 fn rotation_exactly_at_the_boundary_requeues_a_full_interval() {
-    let spec = secret_spec("{rotation: {interval: 1h}, fields: [{name: p}]}");
+    let spec = generated_secret("{rotation: {interval: 1h}, fields: [{name: p}]}");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let secret = applied(&first);
     let one_hour_later = now().checked_add(Duration::from_secs(3600)).unwrap();
@@ -167,7 +167,7 @@ fn rotation_exactly_at_the_boundary_requeues_a_full_interval() {
 
 #[test]
 fn generated_at_has_seconds_precision() {
-    let spec = secret_spec("fields: [{name: p}]");
+    let spec = generated_secret("fields: [{name: p}]");
     let fractional: Timestamp = "2026-10-19T12:00:00.987654321Z".parse().unwrap();
     let p = plan(&spec, None, fractional, &mut seeded_rng(1));
     let desired = applied(&p);
@@ -184,9 +184,9 @@ fn generated_at_has_seconds_precision() {
 
 #[test]
 fn previous_owner_pending_gc_waits() {
-    let spec = secret_spec("fields: [{name: password}]");
+    let spec = generated_secret("fields: [{name: password}]");
     let secret = applied(&plan(&spec, None, now(), &mut seeded_rng(1)));
-    let mut recreated = secret_spec("fields: [{name: password}]");
+    let mut recreated = generated_secret("fields: [{name: password}]");
     recreated.metadata.uid = Some("new-uid".to_owned());
     let previous = plan(&recreated, None, now(), &mut seeded_rng(3));
     let recreated = with_status(recreated, &previous);
@@ -207,11 +207,11 @@ fn previous_owner_pending_gc_waits() {
 
 #[test]
 fn invalid_spec_writes_nothing() {
-    let spec = secret_spec("{fields: [{name: p}], sshKeyPair: {}}");
+    let spec = generated_secret("{fields: [{name: p}], sshKeyPair: {}}");
     let p = plan(&spec, None, now(), &mut seeded_rng(1));
     assert!(matches!(p.action, SecretAction::Nothing));
     assert_eq!(p.status.kind, None);
-    assert_eq!(p.status.secret_name.as_deref(), Some(SPEC_NAME));
+    assert_eq!(p.status.secret_name.as_deref(), Some(OWNER_NAME));
     assert_eq!(p.status.observed_generation, Some(1));
     let ready = &p.status.conditions[0];
     assert_eq!(ready.reason, REASON_INVALID_SPEC);
@@ -225,7 +225,7 @@ fn invalid_spec_writes_nothing() {
 
 #[test]
 fn low_entropy_is_reported_when_generated() {
-    let spec = secret_spec("fields: [{name: pin, length: 6, charset: hex}, {name: ok}]");
+    let spec = generated_secret("fields: [{name: pin, length: 6, charset: hex}, {name: ok}]");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     assert_eq!(
         first.events[1].reason, EVENT_LOW_ENTROPY,
@@ -244,7 +244,8 @@ fn low_entropy_is_reported_when_generated() {
 
 #[test]
 fn long_basic_auth_password_warns_about_truncation() {
-    let spec = secret_spec("basicAuth: {username: admin, password: {length: 70, prefix: abc}}");
+    let spec =
+        generated_secret("basicAuth: {username: admin, password: {length: 70, prefix: abc}}");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let truncated: Vec<_> = first
         .events
@@ -261,14 +262,14 @@ fn long_basic_auth_password_warns_about_truncation() {
     let again = plan(&spec, Some(&secret), now(), &mut seeded_rng(2));
     assert!(again.events.is_empty(), "{:?}", again.events);
 
-    let exact = secret_spec("basicAuth: {username: admin, password: {length: 72}}");
+    let exact = generated_secret("basicAuth: {username: admin, password: {length: 72}}");
     let p = plan(&exact, None, now(), &mut seeded_rng(1));
     assert!(!reasons(&p).contains(&EVENT_PASSWORD_TRUNCATED));
 }
 
 #[test]
 fn basic_auth_secret_carries_role_keys_and_username() {
-    let spec = secret_spec("basicAuth: {username: admin, keys: {htpasswd: users}}");
+    let spec = generated_secret("basicAuth: {username: admin, keys: {htpasswd: users}}");
     let p = plan(&spec, None, now(), &mut seeded_rng(1));
     let desired = applied(&p);
     assert_eq!(value(&desired, "username"), b"admin");
@@ -283,10 +284,10 @@ fn basic_auth_secret_carries_role_keys_and_username() {
     );
     let labels = desired.metadata.labels.as_ref().unwrap();
     assert_eq!(labels[LABEL_MANAGED_BY], MANAGED_BY_VALUE);
-    assert_eq!(labels[LABEL_OWNER_NAME], SPEC_NAME);
+    assert_eq!(labels[LABEL_OWNER_NAME], OWNER_NAME);
     assert_eq!(p.status.conditions[0].reason, REASON_GENERATED);
     assert_eq!(
         desired.metadata.owner_references.as_ref().unwrap()[0].uid,
-        SPEC_UID
+        OWNER_UID
     );
 }

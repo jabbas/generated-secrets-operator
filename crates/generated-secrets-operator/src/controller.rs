@@ -128,7 +128,7 @@ fn build(
         .touched_objects();
     Controller::for_stream(trigger, reader)
         .watches_stream(managed, |secret: PartialObjectMeta<Secret>| {
-            secret_to_spec(&secret.metadata)
+            secret_to_owner(&secret.metadata)
         })
         .with_config(controller::Config::default().concurrency(concurrency))
 }
@@ -136,7 +136,7 @@ fn build(
 /// The `GeneratedSecret` that owns a managed Secret, from the Secret's metadata:
 /// same namespace, name from the owner-name label. `None` when the label (or
 /// the namespace) is missing.
-pub fn secret_to_spec(secret: &ObjectMeta) -> Option<ObjectRef<GeneratedSecret>> {
+pub fn secret_to_owner(secret: &ObjectMeta) -> Option<ObjectRef<GeneratedSecret>> {
     let namespace = secret.namespace.as_deref()?;
     let name = secret.labels.as_ref()?.get(LABEL_OWNER_NAME)?;
     if name.is_empty() {
@@ -208,7 +208,7 @@ mod tests {
     }
 
     #[test]
-    fn secret_to_spec_uses_label() {
+    fn secret_to_owner_uses_label() {
         let s = secret(
             Some("apps"),
             &[
@@ -216,27 +216,27 @@ mod tests {
                 (LABEL_MANAGED_BY, MANAGED_BY_VALUE),
             ],
         );
-        let obj = secret_to_spec(&s).unwrap();
+        let obj = secret_to_owner(&s).unwrap();
         assert_eq!(obj.name, "db");
         assert_eq!(obj.namespace.as_deref(), Some("apps"));
 
         assert_eq!(
-            secret_to_spec(&secret(
+            secret_to_owner(&secret(
                 Some("apps"),
                 &[(LABEL_MANAGED_BY, MANAGED_BY_VALUE)]
             )),
             None
         );
         assert_eq!(
-            secret_to_spec(&secret(Some("apps"), &[(LABEL_OWNER_NAME, "")])),
+            secret_to_owner(&secret(Some("apps"), &[(LABEL_OWNER_NAME, "")])),
             None
         );
         assert_eq!(
-            secret_to_spec(&secret(None, &[(LABEL_OWNER_NAME, "db")])),
+            secret_to_owner(&secret(None, &[(LABEL_OWNER_NAME, "db")])),
             None
         );
         assert_eq!(
-            secret_to_spec(&ObjectMeta {
+            secret_to_owner(&ObjectMeta {
                 namespace: Some("apps".into()),
                 ..ObjectMeta::default()
             }),
@@ -245,12 +245,12 @@ mod tests {
     }
 
     #[test]
-    fn secret_to_spec_maps_watched_metadata() {
+    fn secret_to_owner_maps_watched_metadata() {
         let watched = PartialObjectMeta::<Secret> {
             metadata: secret(Some("apps"), &[(LABEL_OWNER_NAME, "db")]),
             ..PartialObjectMeta::default()
         };
-        let obj = secret_to_spec(&watched.metadata).unwrap();
+        let obj = secret_to_owner(&watched.metadata).unwrap();
         assert_eq!(obj, ObjectRef::new("db").within("apps"));
     }
 }

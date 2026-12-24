@@ -19,7 +19,8 @@ use generated_secrets_api::constants::{
 use generated_secrets_api::v1alpha1::GeneratedSecret;
 use generated_secrets_core::plan::{CONFLICT_REQUEUE, SecretAction, plan};
 use support::{
-    DAY, annotation, applied, earlier, later, now, reasons, secret_spec, seeded_rng, with_status,
+    DAY, annotation, applied, earlier, generated_secret, later, now, reasons, seeded_rng,
+    with_status,
 };
 
 /// The valid fixtures of the API crate as `(file name, GeneratedSecret)`, with
@@ -42,7 +43,7 @@ fn fixtures(rsa: bool) -> Vec<(String, GeneratedSecret)> {
             let text = fs::read_to_string(&path).expect("fixture readable");
             let mut spec: GeneratedSecret = serde_norway::from_str(&text).expect("fixture parses");
             spec.metadata.namespace = Some("test".to_owned());
-            spec.metadata.uid = Some(support::SPEC_UID.to_owned());
+            spec.metadata.uid = Some(support::OWNER_UID.to_owned());
             spec.metadata.generation = Some(1);
             let name = path.file_name().unwrap().to_string_lossy().into_owned();
             (name, spec)
@@ -180,11 +181,11 @@ fn type_mismatch_is_conflict() {
     for (yaml, existing_type, conflict) in cases {
         // Owned (same UID) and adoptable (recreated GeneratedSecret) alike.
         for adopt in [false, true] {
-            let first = plan(&secret_spec(yaml), None, now(), &mut seeded_rng(1));
+            let first = plan(&generated_secret(yaml), None, now(), &mut seeded_rng(1));
             let mut secret = applied(&first);
             secret.type_ = existing_type.map(str::to_owned);
 
-            let mut spec = secret_spec(yaml);
+            let mut spec = generated_secret(yaml);
             if adopt {
                 spec.metadata.uid = Some("new-uid".to_owned());
                 secret.metadata.owner_references = None;
@@ -229,7 +230,7 @@ fn type_mismatch_is_conflict() {
 
 #[test]
 fn rotation_anchor_edge_cases() {
-    let spec = secret_spec("{rotation: {interval: 90d}, fields: [{name: p}]}");
+    let spec = generated_secret("{rotation: {interval: 90d}, fields: [{name: p}]}");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let secret = applied(&first);
     let spec = with_status(spec, &first);
@@ -338,7 +339,7 @@ fn rotation_anchor_edge_cases() {
 
 #[test]
 fn fingerprints_lost_keeps_values() {
-    let spec = secret_spec("{basicAuth: {username: admin}}");
+    let spec = generated_secret("{basicAuth: {username: admin}}");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let secret = applied(&first);
     let spec = with_status(spec, &first);
@@ -409,7 +410,7 @@ fn generation_failure_is_retryable() {
     use generated_secrets_core::plan::halt_for_generate_error;
     use k8s_openapi::apimachinery::pkg::apis::meta::v1::Time;
 
-    let spec = secret_spec("{rotation: {interval: 90d}, fields: [{name: password}]}");
+    let spec = generated_secret("{rotation: {interval: 90d}, fields: [{name: password}]}");
     let first = plan(&spec, None, now(), &mut seeded_rng(1));
     let mut spec = with_status(spec, &first);
     let status = spec.status.as_mut().expect("status");

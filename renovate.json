@@ -154,10 +154,11 @@
       "allowedVersions": "<1"
     },
     {
-      "description": "GitHub Actions: group minor and patch updates (SHA pins and the version comments are kept)",
+      "description": "GitHub Actions: group minor and patch updates (SHA pins and the version comments are kept). minimumReleaseAge: some actions release almost daily (taiki-e/install-action), and every new release moved the group's head and restarted the three-day age check applied before merging; only versions older than that reach the PR, so its head no longer moves to a release younger than three days",
       "matchManagers": ["github-actions"],
       "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
       "groupName": "github actions (minor and patch)",
+      "minimumReleaseAge": "3 days",
       "semanticCommitType": "ci",
       "semanticCommitScope": "deps"
     },

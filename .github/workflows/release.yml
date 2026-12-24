@@ -92,7 +92,7 @@ jobs:
       # Toolchain only (cargo metadata, cargo deny); nothing is compiled, and
       # no cache is restored or saved: a cache written under a tag ref can
       # never be restored by another tag.
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache: false
       - name: Check the tag against the workspace version
@@ -153,7 +153,7 @@ jobs:
       # ci.yml. CI may have run days before the tag, so the advisories are
       # checked again; licenses, bans and sources cannot change without a
       # commit and were checked by CI.
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
         with:
           tool: cargo-deny@0.22.3,cargo-audit@0.23.0
       - run: cargo deny check advisories
@@ -193,12 +193,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache: false # nothing restored may end up in a signed artifact
           target: ${{ matrix.target }}
       # Same toolchain as docs/development.md ("Building the image").
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
         with:
           # cargo-auditable embeds the dependency list in the binary, so the
           # SBOM and the vulnerability scan see the crates. The image is
@@ -247,7 +247,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         with:
           cache: false
       - name: Collect the licence texts

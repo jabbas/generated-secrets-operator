@@ -157,9 +157,9 @@ dependencies = [
 
 [[package]]
 name = "anyhow"
-version = "1.0.105"
+version = "1.0.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
+checksum = "a5b13bfb3f64e9155c470b8d0b16e1dd2d18bb800d6733af3e0eb9815c32edc2"
 
 [[package]]
 name = "ar_archive_writer"
@@ -1021,7 +1021,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_norway",
- "thiserror 2.0.27",
+ "thiserror 2.0.32",
  "tokio",
 ]
 
@@ -1043,7 +1043,7 @@ dependencies = [
  "serde_norway",
  "sha2",
  "ssh-key",
- "thiserror 2.0.27",
+ "thiserror 2.0.32",
  "zeroize",
 ]
 
@@ -1063,7 +1063,7 @@ dependencies = [
  "prometheus-client",
  "serde_json",
  "serde_norway",
- "thiserror 2.0.27",
+ "thiserror 2.0.32",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -1531,7 +1531,7 @@ dependencies = [
  "jni-sys",
  "log",
  "simd_cesu8",
- "thiserror 2.0.27",
+ "thiserror 2.0.32",
  "windows-link 0.100.0",
 ]
 
@@ -1588,7 +1588,7 @@ dependencies = [
  "jsonptr",
  "serde",
  "serde_json",
- "thiserror 2.0.27",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -1601,7 +1601,7 @@ dependencies = [
  "pest_derive",
  "regex",
  "serde_json",
- "thiserror 2.0.27",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -1696,7 +1696,7 @@ dependencies = [
  "serde",
  "serde-saphyr",
  "serde_json",
- "thiserror 2.0.27",
+ "thiserror 2.0.32",
  "tokio",
  "tokio-util",
  "tower",
@@ -1722,7 +1722,7 @@ dependencies = [
  "serde",
  "serde-value",
  "serde_json",
- "thiserror 2.0.27",
+ "thiserror 2.0.32",
 ]
 
 [[package]]
@@ -1760,7 +1760,7 @@ dependencies = [
  "pin-project",
  "serde",
  "serde_json",
- "thiserror 2.0.27",
+ "thiserror 2.0.32",
  "tokio",
  "tokio-util",
  "tracing",
@@ -2694,9 +2694,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.157"
+version = "1.0.158"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
+checksum = "32677bed4724cf5acfc0a6e253be59bdf934239bd35e0e5f7c67966db69bf39a"
 dependencies = [
  "itoa",
  "memchr",
@@ -2988,11 +2988,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.27"
+version = "2.0.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ea02127266918ef4da7ab8c4599b7fbd21e7bc6627fc2454b9834b3a17cfb7c6"
+checksum = "9e8694ddce8283bcba300341399ee0ec1700ca7765170f9b03f85e5ec829a35c"
 dependencies = [
- "thiserror-impl 2.0.27",
+ "thiserror-impl 2.0.32",
 ]
 
 [[package]]
@@ -3008,9 +3008,9 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.27"
+version = "2.0.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8affb847cf9e2042115052c2c7103652ebffd3a83225849e2434b0266e7a0e1f"
+checksum = "dfb610aeb9fc84e5366be6490386efb0ea1525a3a194ddb143c6b2bfe6478a79"
 dependencies = [
  "proc-macro2",
  "quote",
